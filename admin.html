@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
 <title>إنوثه — لوحة الإدارة</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
 
@@ -216,11 +218,13 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl}
   <div class="lb">
     <div class="llogo">إنوثه</div>
     <div class="lsub">لوحة إدارة المحل — ملوي/المنيا</div>
-    <label class="fl">🔑 كلمة المرور</label>
-    <input class="li" type="password" id="lp" placeholder="أدخل كلمة المرور" onkeydown="if(event.key==='Enter')login()">
-    <button class="lbtn" onclick="login()">دخول ←</button>
-    <div class="lerr" id="lerr">❌ كلمة المرور غلط</div>
-    <div class="lhint">الافتراضية: 1234</div>
+    <label class="fl">📧 إيميل المشرف</label>
+    <input class="li" type="email" id="le" dir="ltr" autocomplete="username" placeholder="name@example.com" onkeydown="if(event.key==='Enter')el('lp').focus()">
+    <label class="fl" style="margin-top:.7rem">🔑 كلمة السر</label>
+    <input class="li" type="password" id="lp" autocomplete="current-password" placeholder="كلمة سر الحساب" onkeydown="if(event.key==='Enter')login()">
+    <button class="lbtn" id="lbtn" onclick="login()">دخول ←</button>
+    <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
+    <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
   </div>
 </div>
@@ -325,8 +329,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl}
     </div>
     <div class="card" style="margin-top:.7rem">
       <div class="ctitle">تغيير كلمة المرور</div>
-      <div class="fg"><label class="fl">الحالية</label><input class="fi" type="password" id="po"></div>
-      <div class="fg"><label class="fl">الجديدة</label><input class="fi" type="password" id="pn"></div>
+      <div class="fg"><label class="fl">كلمة السر الجديدة (٨ حروف على الأقل)</label><input class="fi" type="password" id="pn" autocomplete="new-password"></div>
       <button class="btn btn-out" onclick="chgPass()">🔑 تغيير</button>
     </div>
   </div>
@@ -360,7 +363,12 @@ window.addEventListener('load', function() {
   s1.onload = function() {
     const s2 = document.createElement('script');
     s2.src = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js';
-    s2.onload = function() { initFirebase(); };
+    s2.onload = function() {
+      const s3 = document.createElement('script');
+      s3.src = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js';
+      s3.onload = function() { initFirebase(); };
+      document.head.appendChild(s3);
+    };
     document.head.appendChild(s2);
   };
   document.head.appendChild(s1);
@@ -383,7 +391,26 @@ function initFirebase() {
       }
       if(el('sync-status') && CUR) updateSyncBar();
     });
+    wireAuth();
   } catch(e) { console.warn('FB:', e); }
+  }
+
+function wireAuth(){
+  if(!window.firebase || !firebase.auth) return;
+  try{
+    el('le').value = getEmail();
+    firebase.auth().onAuthStateChanged(function(u){
+      if(u){
+        el('login').style.display='none';
+        if(el('app').style.display!=='block') el('branch-sel').style.display='flex';
+        const st=el('fbstat'); if(st){st.className='fbconn';st.textContent='✅ داخل بحساب '+u.email;}
+      } else {
+        el('login').style.display='flex';
+        el('branch-sel').style.display='none';
+        el('app').style.display='none';
+      }
+    });
+  }catch(e){ console.warn('AUTH:',e); }
   }
 
 const firebaseConfig = {
@@ -407,7 +434,7 @@ const el = id => document.getElementById(id);
 const fmt = n => Math.round(n||0).toLocaleString('ar-EG');
 const dStr = (d=new Date()) => d.toLocaleDateString('ar-EG');
 const ts = () => Date.now();
-const getPass = () => { try{return JSON.parse(localStorage.getItem('ina_pass'))||'1234'}catch{return'1234'} };
+const getEmail = () => { try{ return localStorage.getItem('ina_email') || 'ehab_es90@yahoo.com' }catch(e){ return 'ehab_es90@yahoo.com' } };
 
 // ══════════════════════════════════════════
 //  FIREBASE READ/WRITE HELPERS
@@ -482,10 +509,20 @@ function attachListeners(){
 //  AUTH
 // ══════════════════════════════════════════
 function login(){
-  if(el('lp').value===getPass()){
-    el('login').style.display='none';
-    el('branch-sel').style.display='flex';
-  } else el('lerr').style.display='block';
+  const email=(el('le').value||'').trim(), pass=el('lp').value||'';
+  const show=m=>{ el('lerr').textContent=m; el('lerr').style.display='block'; };
+  if(!email||!pass){ show('اكتب الإيميل وكلمة السر'); return; }
+  if(!window.firebase||!firebase.auth){ show('لسه بيتصل بـ Firebase — استنى ثانية وجرب تاني'); return; }
+  const b=el('lbtn'); b.disabled=true; b.textContent='...';
+  firebase.auth().signInWithEmailAndPassword(email,pass)
+    .then(()=>{ localStorage.setItem('ina_email',email); el('lp').value=''; el('lerr').style.display='none'; })
+    .catch(err=>{
+      const c=(err&&err.code)||'';
+      if(/wrong-password|invalid-credential|user-not-found|invalid-email|invalid-login/.test(c)) show('❌ الإيميل أو كلمة السر غلط');
+      else if(/too-many/.test(c)) show('⛔ محاولات كتير — استنى شوية وجرب تاني');
+      else show('❌ مش قادر أدخل ('+c+')');
+    })
+    .finally(()=>{ b.disabled=false; b.textContent='دخول ←'; });
 }
 function enterBranch(br){
   CUR=br;
@@ -494,7 +531,7 @@ function enterBranch(br){
   applyBranding(); attachListeners(); initApp();
 }
 function switchBranch(){el('app').style.display='none';el('branch-sel').style.display='flex';listeners.forEach(off=>off());listeners=[]}
-function logout(){el('login').style.display='flex';el('branch-sel').style.display='none';el('app').style.display='none';el('lp').value='';listeners.forEach(off=>off());listeners=[]}
+function logout(){try{firebase.auth().signOut()}catch(e){}el('login').style.display='flex';el('branch-sel').style.display='none';el('app').style.display='none';el('lp').value='';listeners.forEach(off=>off());listeners=[]}
 function applyBranding(){
   const L=CUR==='ladies';
   el('tlogo').className='tlogo '+(L?'tlogo-l':'tlogo-a');
@@ -515,7 +552,7 @@ function saveSet(){
   db.ref('settings').set(s);
   toast('✅ تم الحفظ وتحديث الموقع');
 }
-function chgPass(){if(el('po').value!==getPass()){toast('كلمة المرور الحالية غلط','r');return}if(!el('pn').value||el('pn').value.length<4){toast('كلمة السر قصيرة','r');return}localStorage.setItem('ina_pass',JSON.stringify(el('pn').value));toast('✅ تم التغيير');el('po').value='';el('pn').value=''}
+function chgPass(){const p=el('pn').value||'';if(p.length<8){toast('كلمة السر لازم ٨ حروف على الأقل','r');return}const u=(window.firebase&&firebase.auth)?firebase.auth().currentUser:null;if(!u){toast('مش مسجل دخول','r');return}u.updatePassword(p).then(()=>{toast('✅ تم تغيير كلمة السر');el('pn').value=''}).catch(e=>toast('سجّل خروج ودخول تاني الأول','r'))}
 
 // ══════════════════════════════════════════
 //  NAV
@@ -793,3 +830,4 @@ function attachListeners(){
 </script>
 </body>
 </html>
+
