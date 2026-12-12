@@ -119,7 +119,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .atx strong{display:block;font-size:.83rem;font-weight:700;margin-bottom:.13rem;color:var(--t1)}
 .atx small{font-size:.74rem;color:var(--t2);line-height:1.5}
 .chart{display:flex;align-items:flex-end;gap:5px;height:90px;padding-top:.3rem}
-.bc{flex:1;display:flex;flex-direction:column;align-items:center;gap:.2rem}
+.bc{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.2rem}
 .bw{flex:1;width:100%;display:flex;align-items:flex-end}
 .b{width:100%;border-radius:4px 4px 0 0;min-height:3px;transition:height .7s}
 .bgold{background:linear-gradient(to top,var(--primary-d),#1B8A66)}
@@ -336,9 +336,9 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="card">
       <div class="ctitle">بيانات المحل</div>
       <div class="fg"><label class="fl">اسم المحل</label><input class="fi" id="st-name" value="إنوثه"></div>
-      <div class="fg"><label class="fl">العنوان</label><input class="fi" id="st-addr" value="ملوي/المنيا، شارع الشهيد كمال معزوز، أمام السنترال"></div>
-      <div class="fg"><label class="fl">رقم الهاتف</label><input class="fi" id="st-phone" value="010-003-80506"></div>
-      <div class="fg"><label class="fl">واتساب</label><input class="fi" id="st-wa" value="201000380506"></div>
+      <div class="fg"><label class="fl">العنوان</label><input class="fi" id="st-addr" value="فانوس مول، شارع العرفاني، أمام شركة we — ملوي، المنيا"></div>
+      <div class="fg"><label class="fl">رقم الهاتف</label><input class="fi" id="st-phone" value="01009399545"></div>
+      <div class="fg"><label class="fl">واتساب</label><input class="fi" id="st-wa" value="201009399545"></div>
       <button class="btn btn-gold" onclick="saveSet()">💾 حفظ</button>
     </div>
     <div class="card" style="margin-top:.7rem">
@@ -634,7 +634,7 @@ function renderDash(){
   el('d-chart').innerHTML=cd.map(c=>{const h=Math.max(3,Math.round(c.val/mx*100));return`<div class="bc"><div class="bv">${c.val>0?(c.val/1000).toFixed(1)+'k':''}</div><div class="bw"><div class="b bgold" style="height:${h}%"></div></div><div class="bl2">${c.lbl}</div></div>`}).join('');
   const pend=(orders||[]).filter(o=>o.status==='pending').slice(-3).reverse();
   el('d-orders').innerHTML=!pend.length?`<div class="al alg"><div class="aic">✅</div><div class="atx"><strong>لا توجد طلبات معلقة</strong></div></div>`
-    :pend.map(o=>`<div class="oc"><div class="och"><div class="oid">#${String(o.id||'').slice(-4)}</div><div class="spill sp">⏳ معلق</div></div><div class="ometa">👤 ${o.name} | 📞 ${o.phone}<br>${o.dateStr} | 💰 ${fmt(o.total)} ج</div><div style="display:flex;gap:.42rem"><button class="btn btn-green btn-sm" onclick="updOrd('${o.id}','confirmed')">✅ تأكيد</button><button class="btn btn-red btn-sm" onclick="updOrd('${o.id}','cancelled')">❌ إلغاء</button></div></div>`).join('');
+    :pend.map(o=>`<div class="oc"><div class="och"><div class="oid">#${String(o.id||'').slice(-4)}</div><div class="spill sp">⏳ معلق</div></div><div class="ometa">👤 ${o.name} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${o.phone}</span><br>${o.dateStr} | 💰 ${fmt(o.total)} ج</div><div style="display:flex;gap:.42rem"><button class="btn btn-green btn-sm" onclick="updOrd('${o._key}','confirmed')">✅ تأكيد</button><button class="btn btn-red btn-sm" onclick="updOrd('${o._key}','cancelled')">❌ إلغاء</button></div></div>`).join('');
   const low=prods.filter(p=>(stock[p.id]||0)<=20).sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).slice(0,3);
   el('d-low').innerHTML=!low.length?'':low.map(p=>{const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${p.emoji}</div><div class="sin"><div class="snm">${p.name}</div><div class="smt">${p.cat} · ${fmt(p.price)} ج</div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div></div></div></div>`}).join('');
   checkNotifs();
@@ -717,7 +717,7 @@ function renderStock(){
     const out=prods.filter(p=>(stock[p.id]||0)<=0).length;
     const val=prods.reduce((a,p)=>a+(stock[p.id]||0)*p.price,0);
     html=`<div class="al alg" style="margin-bottom:.8rem"><div class="aic">🔗</div><div class="atx"><strong>مرتبط بـ Firebase — التغييرات تظهر على الموقع فوراً</strong><small>عدّل الكميات وسيتحدث موقع العملاء في الحال</small></div></div>
-    <div class="kgrid"><div class="kpi kg"><div class="kico">📦</div><div class="kval">${prods.length}</div><div class="klbl">إجمالي المنتجات</div></div><div class="kpi kg2"><div class="kico">✅</div><div class="kval">${prods.filter(p=>(stock[p.id]||0)>20).length}</div><div class="klbl">متوفر</div></div><div class="kpi kg5"><div class="kico">🚨</div><div class="kval">${out}</div><div class="klbl">نفذ</div></div><div class="kpi kg6"><div class="kico">💎</div><div class="kval">${fmt(val/1000)}K</div><div class="klbl">قيمة المخزون</div></div></div>
+    <div class="kgrid"><div class="kpi kg"><div class="kico">📦</div><div class="kval">${prods.length}</div><div class="klbl">إجمالي المنتجات</div></div><div class="kpi kg2"><div class="kico">✅</div><div class="kval">${prods.filter(p=>(stock[p.id]||0)>20).length}</div><div class="klbl">متوفر</div></div><div class="kpi kg5"><div class="kico">🚨</div><div class="kval">${out}</div><div class="klbl">نفذ</div></div><div class="kpi kg6"><div class="kico">💎</div><div class="kval">${fmt(val)}</div><div class="klbl">قيمة المخزون (ج)</div></div></div>
     <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" onclick="sFilter='${c}';renderStock()">${c==='all'?'🔍 الكل':c}</button>`).join('')}</div>
     ${filtered.sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).map(p=>stockCard(p,stock)).join('')}`;
   } else if(iTab===1){
@@ -809,7 +809,7 @@ function renderOrders(){
   const scls={pending:'sp',confirmed:'sc2',shipped:'ssh',delivered:'sd',cancelled:'sx'};
   const slbl={pending:'⏳ معلق',confirmed:'✅ مؤكد',shipped:'🚚 شُحن',delivered:'📬 تسلَّم',cancelled:'❌ ملغي'};
   el('obody').innerHTML=!filtered.length?`<div class="empty"><div class="eico">🛒</div><h3>لا توجد طلبات</h3><p>طلبات العملاء ستظهر هنا فوراً عند ورودها</p></div>`
-    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${String(o.id||'').slice(-4)}</div><div class="spill ${scls[o.status]||'sp'}">${slbl[o.status]||o.status}</div></div><div class="ometa">👤 ${o.name} | 📞 ${o.phone}<br>📍 ${o.address||'—'}<br>${o.dateStr}${o.note?' | '+o.note:''}</div><div class="ometa">${(o.items||[]).map(it=>`${it.emoji||''} ${it.name} × ${it.qty}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(o.total)} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div><select class="osel" onchange="updOrd('${o._key}',this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select></div>`).join('');
+    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${String(o.id||'').slice(-4)}</div><div class="spill ${scls[o.status]||'sp'}">${slbl[o.status]||o.status}</div></div><div class="ometa">👤 ${o.name} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${o.phone}</span><br>📍 ${o.address||'—'}<br>${o.dateStr}${o.note?' | '+o.note:''}</div><div class="ometa">${(o.items||[]).map(it=>`${it.emoji||''} ${it.name} × ${it.qty}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(o.total)} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div><select class="osel" onchange="updOrd('${o._key}',this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select></div>`).join('');
 }
 async function updOrd(key,status){if(!key)return;await db.ref(`${CUR}/orders/${key}`).update({status});toast('✅ تم تحديث الطلب','g')}
 
