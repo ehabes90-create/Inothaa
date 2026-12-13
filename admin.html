@@ -342,7 +342,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v15</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v16</div>
   </div>
 </div>
 
@@ -452,6 +452,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
       <button class="tab" data-i="2" onclick="setATab(2)">الآجل</button>
       <button class="tab" data-i="3" onclick="setATab(3)">الالتزامات</button>
       <button class="tab" data-i="5" onclick="setATab(5)">📊 تقارير</button>
+      <button class="tab" data-i="6" onclick="setATab(6)">🧾 تقفيل اليوم</button>
     </div>
     <button class="addbtn" onclick="setATab(4)">➕ قيد جديد</button>
     <div id="abody"></div>
@@ -460,6 +461,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
   <div class="page" id="pg-orders">
     <div class="pt">🛒 إدارة الطلبات</div>
     <div class="ps">طلبات العملاء من الموقع — تحديث فوري 🔴</div>
+    <input class="fi" id="oq" placeholder="🔍 ابحث بالاسم أو الموبايل أو رقم الطلب" oninput="oQ=this.value;renderOrders()" style="margin-bottom:.55rem">
     <div class="chips" id="ochips"></div>
     <div id="obody"></div>
   </div>
@@ -1070,6 +1072,7 @@ function renderDash(){
 //  SALES
 // ══════════════════════════════════════════
 let sTab=0,sPer='today',sType='cash',sPay='cash';
+let sQ='',sFrom='',sTo='',oQ='',aQ='';   // بحث وتواريخ
 const PAY_LABELS={cash:'كاش',instapay:'إنستاباي',wallet:'محفظة إلكترونية',visa:'فيزا'};
 const PAY_ICONS={cash:'💵',instapay:'🏦',wallet:'📱',visa:'💳'};
 const PAY_KEYS=['cash','instapay','wallet','visa'];
@@ -1113,7 +1116,13 @@ function renderSales(){
     <button class="btn btn-out" style="margin-bottom:.5rem" onclick="openScan('sale')">📷 مسح كود وإضافة للسلة</button>
     <button class="btn btn-gold" onclick="confirmSale()">✅ تأكيد البيع</button></div>`;
   } else {
-    html=`${pbar}${!f.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد مبيعات</h3></div>`:f.slice().reverse().map((s,i)=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${s.desc}</div><div class="tm">${s.dateStr}${s.client?' · '+s.client:''}${s.type!=='credit'?' · <span class="pay-tag">'+payIcon(s.pay)+' '+payLabel(s.pay)+'</span>':''}</div></div><div style="display:flex;align-items:center;gap:.33rem"><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div><button class="ibtn dbtn" onclick="delSale('${s._key}')">🗑️</button></div></div>`).join('')}`;
+    const q=sQ.trim();
+    let list=f.filter(s=>!q || String(s.desc||'').indexOf(q)>-1 || String(s.client||'').indexOf(q)>-1 || String(s.note||'').indexOf(q)>-1);
+    if(sFrom) list=list.filter(s=>s.dateStr>=sFrom);
+    if(sTo) list=list.filter(s=>s.dateStr<=sTo);
+    html=`${pbar}<input class="fi" id="sq" placeholder="🔍 ابحث في الوصف أو العميل" value="${sQ.replace(/"/g,'&quot;')}" oninput="sQ=this.value;renderSales()" style="margin-bottom:.5rem">
+    <div class="frow" style="margin-bottom:.6rem"><div class="fg"><label class="fl">من تاريخ</label><input class="fi" type="date" value="${sFrom}" onchange="sFrom=this.value;renderSales()"></div><div class="fg"><label class="fl">إلى تاريخ</label><input class="fi" type="date" value="${sTo}" onchange="sTo=this.value;renderSales()"></div></div>
+    ${!list.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد مبيعات</h3></div>`:list.slice().reverse().map((s,i)=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${s.desc}</div><div class="tm">${s.dateStr}${s.client?' · '+s.client:''}${s.type!=='credit'?' · <span class="pay-tag">'+payIcon(s.pay)+' '+payLabel(s.pay)+'</span>':''}</div></div><div style="display:flex;align-items:center;gap:.33rem"><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div><button class="ibtn dbtn" onclick="delSale('${s._key}')">🗑️</button></div></div>`).join('')}`;
   }
   el('sbody').innerHTML=html; if(sTab===1){ renderScanLines(); renderProdPick(); }
 }
@@ -1274,6 +1283,45 @@ async function addProd(){
 // ══════════════════════════════════════════
 let aTab=0,tType='income';
 function setATab(i){aTab=i;document.querySelectorAll('#atabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.i===String(i)));renderAcc()}
+function dayCloseCard(sales,txns,creds){
+  const today=dStr();
+  const t=sales.filter(s=>s.dateStr===today);
+  const paid=t.filter(s=>s.type==='cash');
+  const ret=t.filter(s=>s.type==='return');
+  const cred=t.filter(s=>s.type==='credit');
+  const pieces=paid.reduce((a,b)=>a+(b.qty||1),0);
+  const gross=paid.reduce((a,b)=>a+b.amount,0);
+  const retSum=ret.reduce((a,b)=>a+b.amount,0);
+  const credSum=cred.reduce((a,b)=>a+b.amount,0);
+  const exp=(txns||[]).filter(x=>x.type==='expense'&&x.dateStr===today).reduce((a,b)=>a+b.amount,0);
+  const inc=(txns||[]).filter(x=>x.type==='income'&&x.dateStr===today).reduce((a,b)=>a+b.amount,0);
+  const byM=k=>paid.filter(s=>s.pay===k).reduce((a,b)=>a+b.amount,0);
+  const byN=k=>paid.filter(s=>s.pay===k).length;
+  const unk=paid.filter(s=>!s.pay);
+  const unkSum=unk.reduce((a,b)=>a+b.amount,0);
+  const drawer=gross-retSum+inc-exp;
+  const line=(l,v,cls)=>`<div class="pay-row"><span>${l}</span><b style="${cls||''}">${v}</b></div>`;
+  let h=`<div class="card"><div class="ctitle">🧾 تقفيل يوم ${today}</div>
+    <div class="ps" style="margin-bottom:.6rem">${CUR==='ladies'?'👗 فرع السيدات':'🖤 فرع العبايات'} — صوّر الشاشة دي في آخر اليوم</div>
+    ${line('عدد الفواتير',fmt(paid.length))}
+    ${line('عدد القطع المبيعة',fmt(pieces))}
+    ${line('إجمالي المبيعات',fmt(gross)+' ج')}
+    ${line('مرتجعات','- '+fmt(retSum)+' ج','color:var(--red)')}
+    ${line('الفلوس اللي اتقبضت',fmt(gross-retSum)+' ج','color:var(--green)')}
+  </div>
+  <div class="card" style="margin-top:.7rem"><div class="ctitle">💳 كل طريقة كام</div>
+    ${PAY_KEYS.map(k=>line(PAY_ICONS[k]+' '+PAY_LABELS[k],fmt(byM(k))+' ج <span class="pc">'+byN(k)+' عملية</span>')).join('')}
+    ${unkSum>0?line('❔ غير محدد',fmt(unkSum)+' ج <span class="pc">'+unk.length+' عملية</span>'):''}
+    ${credSum>0?line('📒 آجل (لسه متحصلش)',fmt(credSum)+' ج','color:var(--amber)'):''}
+  </div>
+  <div class="card" style="margin-top:.7rem"><div class="ctitle">💵 الخزنة</div>
+    ${line('مبيعات محصّلة',fmt(gross-retSum)+' ج')}
+    ${inc>0?line('دخل إضافي',fmt(inc)+' ج'):''}
+    ${exp>0?line('مصروفات','- '+fmt(exp)+' ج','color:var(--red)'):''}
+    <div class="pay-row" style="border-top:2px solid var(--b);margin-top:.3rem;padding-top:.6rem"><span style="font-weight:800">الصافي في الخزنة</span><b style="font-size:1rem;color:var(--gold)">${fmt(drawer)} ج</b></div>
+  </div>`;
+  return h;
+}
 function renderAcc(){
   const sales=DATA.sales||[],txns=DATA.txns||[],creds=DATA.creds||[],obligs=DATA.obligs||[];
   const rev=sales.filter(s=>s.type!=='return').reduce((a,b)=>a+b.amount,0);
@@ -1286,9 +1334,10 @@ function renderAcc(){
   let html='';
   if(aTab===0){html=`<div class="kgrid"><div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(cash)}</div><div class="klbl">النقدية (ج)</div></div><div class="kpi kg2"><div class="kico">📈</div><div class="kval">${fmt(cash-ob)}</div><div class="klbl">صافي الربح (ج)</div></div><div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(cred)}</div><div class="klbl">ديون العملاء (ج)</div></div><div class="kpi kg4"><div class="kico">📋</div><div class="kval">${fmt(ob)}</div><div class="klbl">الالتزامات (ج)</div></div></div><div class="card"><div class="ctitle">تفصيل</div>${[['💰 إجمالي المبيعات','i',fmt(rev)],['🔄 مرتجعات','-',fmt(ret)],['💵 دخل إضافي','i',fmt(inc)],['📤 المصروفات','-',fmt(exp)]].map(([l,t,v])=>`<div class="rep-row"><div class="rep-lbl">${l}</div><div class="rep-val" style="color:${t==='i'?'var(--green)':'var(--red)'}">${t==='-'?'- ':''}${v} ج</div></div>`).join('')}<div class="rep-row" style="border-top:2px solid var(--b);margin-top:.3rem;padding-top:.7rem"><div class="rep-lbl" style="font-weight:700">💵 الصافي</div><div class="rep-val" style="color:var(--gold)">${fmt(cash)} ج</div></div></div>`}
   else if(aTab===1){const all=[...sales.map(s=>({...s,_t:s.type==='return'?'e':'i',_d:(s.type==='return'?'🔄 ':'💵 ')+s.desc})),...txns.map(t=>({...t,_t:t.type==='income'?'i':'e',_d:(t.type==='income'?'💰 ':'📤 ')+t.desc}))].sort((a,b)=>b.ts-a.ts);html=`<div class="card"><div class="ctitle">كل الحركات (${all.length})</div>${!all.length?'<p style="color:var(--t3);text-align:center;padding:1rem;font-size:.8rem">لا توجد حركات</p>':all.slice(0,60).map(t=>`<div class="tr t${t._t}"><div class="tic">${t._t==='i'?'📥':'📤'}</div><div class="tin"><div class="td">${t._d}</div><div class="tm">${t.dateStr||''}</div></div><div class="ta">${t._t==='e'?'-':'+'} ${fmt(t.amount)} ج</div></div>`).join('')}</div>`}
-  else if(aTab===2){html=`<div class="al alw" style="margin-bottom:.72rem"><div class="aic">📒</div><div class="atx"><strong>إجمالي ديون: ${fmt(cred)} ج</strong></div></div>${!creds.length?`<div class="empty"><div class="eico">📒</div><h3>لا يوجد ديون</h3></div>`:creds.map((c,i)=>{const rem=c.amount-(c.paid||0),pct=c.amount>0?Math.round((c.paid||0)/c.amount*100):0;return`<div class="dc"><div class="dch"><div class="dcn">👤 ${c.name}</div><div class="dca">${fmt(rem)} ج</div></div><div class="dcm">إجمالي: ${fmt(c.amount)} ج | مدفوع: ${fmt(c.paid||0)} ج</div><div class="dcp"><div class="dcf" style="width:${pct}%"></div></div><div class="dca2"><button class="paybtn" onclick="collectCred('${c._key}','${c.name}',${c.amount},${c.paid||0})">💵 دفعة</button><button class="delbtn2" onclick="delItem('creds','${c._key}')">حذف</button></div></div>`}).join('')}`}
+  else if(aTab===2){html=`<div class="al alw" style="margin-bottom:.72rem"><div class="aic">📒</div><div class="atx"><strong>إجمالي ديون: ${fmt(cred)} ج</strong></div></div><input class="fi" id="aq" placeholder="🔍 ابحث باسم العميل" value="${aQ.replace(/"/g,'&quot;')}" oninput="aQ=this.value;renderAcc()" style="margin-bottom:.6rem">${!creds.filter(c=>!aQ.trim()||String(c.name||'').indexOf(aQ.trim())>-1).length?`<div class="empty"><div class="eico">📒</div><h3>لا يوجد ديون</h3></div>`:creds.filter(c=>!aQ.trim()||String(c.name||'').indexOf(aQ.trim())>-1).map((c,i)=>{const rem=c.amount-(c.paid||0),pct=c.amount>0?Math.round((c.paid||0)/c.amount*100):0;return`<div class="dc"><div class="dch"><div class="dcn">👤 ${c.name}</div><div class="dca">${fmt(rem)} ج</div></div><div class="dcm">إجمالي: ${fmt(c.amount)} ج | مدفوع: ${fmt(c.paid||0)} ج</div><div class="dcp"><div class="dcf" style="width:${pct}%"></div></div><div class="dca2"><button class="paybtn" onclick="collectCred('${c._key}','${c.name}',${c.amount},${c.paid||0})">💵 دفعة</button><button class="delbtn2" onclick="delItem('creds','${c._key}')">حذف</button></div></div>`}).join('')}`}
   else if(aTab===3){html=`${!obligs.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد التزامات</h3></div>`:obligs.map((o,i)=>`<div class="dc"><div class="dch"><div class="dcn">${o.name}</div><div class="dca">${fmt(o.remaining)} ج</div></div><div class="dcm">إجمالي: ${fmt(o.total)} ج</div><div class="dca2"><button class="paybtn" onclick="payOblig('${o._key}',${o.remaining})">💵 دفعة</button><button class="delbtn2" onclick="delItem('obligs','${o._key}')">حذف</button></div></div>`).join('')}`}
   else if(aTab===4){html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">➕ قيد جديد</div><div class="fg"><label class="fl">📌 نوع القيد</label><div class="tg"><button class="to2 tinc sel" id="tt-i" onclick="setTType('income')">💰<br>دخل</button><button class="to2 texp" id="tt-e" onclick="setTType('expense')">📤<br>مصروف</button><button class="to2 tob" id="tt-o" onclick="setTType('obligation')">📋<br>التزام</button></div></div><div class="fg"><label class="fl">📝 الوصف *</label><input class="fi" id="td" placeholder="شراء بضاعة، دفع إيجار..."></div><div class="frow"><div class="fg"><label class="fl">💰 المبلغ *</label><input class="fi" type="number" id="ta2" placeholder="0"></div><div class="fg"><label class="fl">📅 تاريخ الاستحقاق</label><input class="fi" type="date" id="tdue"></div></div><button class="btn btn-gold" onclick="recordTxn()">💾 حفظ</button></div>`}
+  else if(aTab===6){html=dayCloseCard(sales,txns,creds);}
   else{
     const d=new Date(),mn=d.getMonth(),yr=d.getFullYear();
     const tm=sales.filter(s=>{const sd=new Date(s.ts);return sd.getMonth()===mn&&sd.getFullYear()===yr});
@@ -1315,7 +1364,9 @@ function renderOrders(){
   const filters=['all','pending','confirmed','shipped','delivered','cancelled'];
   const labels=['الكل','⏳ معلق','✅ مؤكد','🚚 شُحن','📬 تسلَّم','❌ ملغي'];
   el('ochips').innerHTML=filters.map((f,i)=>`<button class="chip ${oFilter===f?'on':''}" onclick="oFilter='${f}';renderOrders()">${labels[i]}</button>`).join('');
-  const filtered=oFilter==='all'?orders:orders.filter(o=>o.status===oFilter);
+  const oq=oQ.trim();
+  let filtered=oFilter==='all'?orders:orders.filter(o=>o.status===oFilter);
+  if(oq) filtered=filtered.filter(o=>String(o.name||'').indexOf(oq)>-1 || String(o.phone||'').indexOf(oq)>-1 || String(o.id||'').indexOf(oq)>-1);
   const scls={pending:'sp',confirmed:'sc2',shipped:'ssh',delivered:'sd',cancelled:'sx'};
   const slbl={pending:'⏳ معلق',confirmed:'✅ مؤكد',shipped:'🚚 شُحن',delivered:'📬 تسلَّم',cancelled:'❌ ملغي'};
   el('obody').innerHTML=!filtered.length?`<div class="empty"><div class="eico">🛒</div><h3>لا توجد طلبات</h3><p>طلبات العملاء ستظهر هنا فوراً عند ورودها</p></div>`
