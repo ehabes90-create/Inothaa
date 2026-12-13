@@ -945,13 +945,30 @@ function scanModeNow(){
   if(el('pg-sales').classList.contains('active')) return 'sale';
   return 'lookup';
 }
+let jsQRLoading=null;
+function loadJsQR(){
+  if(window.jsQR) return Promise.resolve(true);
+  if(jsQRLoading) return jsQRLoading;
+  jsQRLoading=new Promise(res=>{
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+    s.onload=()=>res(!!window.jsQR);
+    s.onerror=()=>{ jsQRLoading=null; res(false) };
+    document.head.appendChild(s);
+  });
+  return jsQRLoading;
+}
 async function openScan(mode){
   scanMode = mode || scanModeNow();
   el('scan-ov').style.display='flex';
   el('scan-msg').textContent = scanMode==='stock' ? 'امسح كود الصنف لتعديل الكمية' : scanMode==='sale' ? 'امسح الأكواد — كل مسحة بتزود القطعة' : 'امسح كود الصنف';
   el('scan-manual').value='';
   renderScanLines();
-  if(!SCAN.bd && !window.jsQR){ el('scan-msg').textContent='قارئ الكود مش محمّل — اكتب الكود تحت'; return }
+  if(!SCAN.bd && !window.jsQR){
+    el('scan-msg').textContent='بنجهّز قارئ الكود...';
+    const ok=await loadJsQR();
+    if(!ok){ el('scan-msg').textContent='قارئ الكود مش محمّل — اكتب الكود تحت'; return }
+  }
   try{
     scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
     const v=el('scan-video'); v.srcObject=scanStream; await v.play();
