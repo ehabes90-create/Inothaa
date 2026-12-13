@@ -12,24 +12,53 @@ function roleEmail(u){
   if(!u) return '';
   return u.indexOf('@') > -1 ? u : u.replace(/\s+/g,'') + STAFF_DOMAIN;
 }
+const OWNER_EMAILS = ['ehab_es90@yahoo.com'];
 async function loadRole(u){
-  if(!window._db || !u) return null;
-  try{
-    const snap = await db.ref('roles/'+u.uid).once('value');
-    let r = snap.val();
-    if(!r){
-      const all = await db.ref('roles').once('value');
-      const v = all.val() || {};
-      if(Object.keys(v).length === 0){
-        const base = (u.email||'').split('@')[0];
-        r = { name:base, username:base, role:'owner', email:u.email, created:Date.now() };
-        await db.ref('roles/'+u.uid).set(r);
-      } else {
-        return { role:'none', name:'', username:'', uid:u.uid };
-      }
-    }
-    return { role: r.role==='owner' ? 'owner' : 'employee', name:r.name||'', username:r.username||'', uid:u.uid };
-  }catch(e){ console.warn('ROLE:', e); return null; }
+  const own = {
+    role:'owner', name:((u&&u.email)||'').split('@')[0], username:((u&&u.email)||'').split('@')[0],
+    uid:(u&&u.uid)||'', roleError:'blocked'
+  };
+  if(!window._db || !u) return own;
+  const email = (u.email||'').toLowerCase();
+
+  // 1) this account's own record
+  let mine = null, mineErr = null;
+  try{ mine = (await db.ref('roles/'+u.uid).once('value')).val() }
+  catch(e){ mineErr = e }
+  if(mine && mine.role) return { role: mine.role==='owner'?'owner':'employee', name:mine.name||'', username:mine.username||'', uid:u.uid };
+
+  // 2) whole node: adopt by email, bootstrap, or refuse
+  let all = null, allErr = null;
+  try{ all = (await db.ref('roles').once('value')).val() || {} }
+  catch(e){ allErr = e }
+
+  if(allErr){
+    // cannot read roles at all: never lock the owner out
+    console.warn('ROLE unreadable:', (mineErr||allErr) && (mineErr||allErr).code);
+    return own;
+  }
+  const keys = Object.keys(all);
+  if(keys.length === 0){
+    const base = (u.email||'').split('@')[0];
+    const rec = { name:base, username:base, role:'owner', email:u.email, created:Date.now() };
+    try{ await db.ref('roles/'+u.uid).set(rec) }catch(e){ console.warn('ROLE write blocked:', e && e.code) }
+    return { role:'owner', name:base, username:base, uid:u.uid };
+  }
+  // adopt an existing record that carries this email
+  const matchKey = keys.find(k => (all[k] && (all[k].email||'').toLowerCase()) === email);
+  if(matchKey){
+    const rec = Object.assign({}, all[matchKey]);
+    try{ await db.ref('roles/'+u.uid).set(rec) }catch(e){ console.warn('ROLE adopt write blocked:', e && e.code) }
+    return { role: rec.role==='owner'?'owner':'employee', name:rec.name||'', username:rec.username||'', uid:u.uid };
+  }
+  // the shop owner's email always gets owner
+  if(OWNER_EMAILS.indexOf(email) > -1){
+    const base = (u.email||'').split('@')[0];
+    const rec = { name:base, username:base, role:'owner', email:u.email, created:Date.now() };
+    try{ await db.ref('roles/'+u.uid).set(rec) }catch(e){ console.warn('ROLE owner write blocked:', e && e.code) }
+    return { role:'owner', name:base, username:base, uid:u.uid };
+  }
+  return { role:'none', name:'', username:'', uid:u.uid };
 }
 function applyRole(){
   const owner = ROLE.role === 'owner';
@@ -39,6 +68,10 @@ function applyRole(){
   const tag = el('role-tag');
   if(tag){ tag.style.display=''; tag.textContent = owner ? '👑 مالك' : '👤 موظف'; tag.className = 'schip ' + (owner?'schip-o':'schip-e'); }
   const who = el('role-name'); if(who) who.textContent = ROLE.name || '';
+  if(ROLE.roleError){
+    const ss = el('sync-status');
+    if(ss) ss.innerHTML = '<div class="sync-bar err">⚠️ صلاحيات الحسابات مش مفتوحة في قاعدة البيانات — دخلت كمالك. لازم نفتح صلاحية roles.</div>';
+  }
 }
 function setNewRole(r){
   newRole = r;
