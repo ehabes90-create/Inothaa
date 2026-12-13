@@ -209,6 +209,9 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .pay-row b{font-variant-numeric:tabular-nums;color:var(--primary);white-space:nowrap}
 .pay-row .pc{color:var(--t3);font-size:.7rem;font-weight:600}
 .pay-tag{font-size:.66rem;font-weight:700;padding:.1rem .4rem;border-radius:999px;background:var(--card2);color:var(--t2);white-space:nowrap}
+.addbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:.4rem;padding:.78rem .6rem;margin-bottom:.72rem;border-radius:var(--r2);border:1.5px dashed var(--primary);background:var(--primary-t);color:var(--primary);font-family:inherit;font-weight:800;font-size:.88rem;cursor:pointer}
+.addbtn:active{transform:scale(.99)}
+.bl-out{margin-top:1.2rem;padding:.7rem 1.3rem;border-radius:12px;border:1px solid var(--b2);background:#fff;color:var(--t2);font-family:inherit;font-weight:700;font-size:.84rem;cursor:pointer}
 .chips{display:flex;gap:.35rem;overflow-x:auto;padding-bottom:.32rem;margin-bottom:.82rem;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex-shrink:0;padding:.38rem .9rem;border-radius:20px;border:1px solid var(--b2);background:var(--card);color:var(--t2);font-size:.76rem;font-weight:600;white-space:nowrap;transition:all .2s;cursor:pointer}
@@ -321,7 +324,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v12</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v13</div>
   </div>
 </div>
 
@@ -367,6 +370,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <span>🖤 كوليكشن العبايات<br><span class="sub">عبايات فاخرة، خمار، طرحة</span></span>
     <span style="font-size:1.5rem">←</span>
   </button>
+  <button class="bl-out" onclick="logout()">🚪 تسجيل الخروج</button>
 </div>
 
 <div id="app">
@@ -385,7 +389,6 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
         <div class="ndot" id="ndot"></div>
       </div>
       <button class="switch-branch" id="sw-btn" onclick="switchBranch()">تبديل الفرع</button>
-      <button class="tbtn" onclick="logout()">خروج</button>
     </div>
   </div>
 
@@ -415,10 +418,10 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="pt">📦 إدارة المخزون</div>
     <div class="ps">إضافة وتعديل الكميات — يتحدث الموقع فوراً ✅</div>
     <div class="tabs" id="ittabs">
-      <button class="tab on" onclick="setITab(0)">المنتجات</button>
-      <button class="tab" onclick="setITab(1)">➕ منتج جديد</button>
-      <button class="tab" onclick="setITab(2)">سجل الحركة</button>
+      <button class="tab on" data-i="0" onclick="setITab(0)">المنتجات</button>
+      <button class="tab" data-i="2" onclick="setITab(2)">سجل الحركة</button>
     </div>
+    <button class="addbtn" onclick="setITab(1)">➕ منتج جديد</button>
     <div id="ibody"></div>
   </div>
 
@@ -426,13 +429,13 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="pt">💰 الحسابات</div>
     <div class="ps">نقدي، آجل، مصروفات، التزامات</div>
     <div class="tabs" id="atabs">
-      <button class="tab on" onclick="setATab(0)">الميزانية</button>
-      <button class="tab" onclick="setATab(1)">التدفق النقدي</button>
-      <button class="tab" onclick="setATab(2)">الآجل</button>
-      <button class="tab" onclick="setATab(3)">الالتزامات</button>
-      <button class="tab" onclick="setATab(4)">➕ قيد جديد</button>
-      <button class="tab" onclick="setATab(5)">📊 تقارير</button>
+      <button class="tab on" data-i="0" onclick="setATab(0)">الميزانية</button>
+      <button class="tab" data-i="1" onclick="setATab(1)">التدفق النقدي</button>
+      <button class="tab" data-i="2" onclick="setATab(2)">الآجل</button>
+      <button class="tab" data-i="3" onclick="setATab(3)">الالتزامات</button>
+      <button class="tab" data-i="5" onclick="setATab(5)">📊 تقارير</button>
     </div>
+    <button class="addbtn" onclick="setATab(4)">➕ قيد جديد</button>
     <div id="abody"></div>
   </div>
 
@@ -446,7 +449,8 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
   <div class="page" id="pg-staff">
     <div class="pt">👥 الموظفين والحسابات</div>
     <div class="ps">٣ مالكين بصلاحية كاملة، والباقي موظفين يبيعوا ويعدّلوا المخزون بس</div>
-    <div class="card">
+    <button class="addbtn" id="staff-add-btn" onclick="toggleStaffForm()">➕ إضافة حساب</button>
+    <div class="card" id="staff-form" style="display:none">
       <div class="ctitle">➕ إضافة حساب</div>
       <div class="fg"><label class="fl">اسم الموظف</label><input class="fi" id="nf-name" placeholder="أحمد محمد"></div>
       <div class="fg"><label class="fl">اسم الدخول (حروف إنجليزي أو أرقام)</label><input class="fi" id="nf-user" dir="ltr" placeholder="ahmed" autocomplete="off"></div>
@@ -510,6 +514,11 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
       <div class="ps" style="margin-top:.5rem;font-size:.7rem">البصمة بتتسجل على الجهاز ده بس. لو غيّرت موبايل، سجّلها من جديد من هنا.</div>
     </div>
         <div class="card" style="margin-top:.7rem">
+      <div class="ctitle">🚪 تسجيل الخروج</div>
+      <div class="ps" style="margin-bottom:.6rem">بيقفل الجلسة على الجهاز ده. البصمة (لو مفعّلة) هتتطلب تاني في المرة الجاية.</div>
+      <button class="btn btn-out" onclick="logout()">🚪 تسجيل الخروج</button>
+    </div>
+    <div class="card" style="margin-top:.7rem">
       <div class="ctitle">📲 تثبيت التطبيق</div>
       <div class="ps" style="margin-bottom:.6rem">ثبّت اللوحة على الشاشة الرئيسية — تفتح زي أي تطبيق وتشتغل بدون إنترنت.</div>
       <button class="btn btn-out" id="install-btn2" onclick="installApp()">📲 تثبيت على الشاشة</button>
@@ -1042,6 +1051,9 @@ const payLabel=p=>PAY_LABELS[p]||'غير محدد';
 const payIcon=p=>PAY_ICONS[p]||'❔';
 function setSTab(i){sTab=i;document.querySelectorAll('#stabs .tab').forEach((b,j)=>b.classList.toggle('on',i===j));renderSales()}
 function renderSales(){
+  const emp = !!(ROLE && ROLE.role==='employee');
+  if(emp) sTab=1;                       // الموظف بيشوف شاشة تسجيل البيع بس
+  const stabs=el('stabs'); if(stabs) stabs.style.display = emp ? 'none' : '';
   const all=DATA.sales||[],d=new Date(),todayS=dStr(),mn=d.getMonth(),yr=d.getFullYear();
   const filt=p=>{if(p==='today')return all.filter(s=>s.dateStr===todayS);if(p==='week')return all.filter(s=>(d-new Date(s.ts))<7*86400000);if(p==='month')return all.filter(s=>{const sd=new Date(s.ts);return sd.getMonth()===mn&&sd.getFullYear()===yr});return all};
   const f=filt(sPer);
@@ -1098,6 +1110,14 @@ function payCard(f){
   }
   return h;
 }
+function toggleStaffForm(){
+  const f=el('staff-form'), b=el('staff-add-btn');
+  if(!f) return;
+  const open = f.style.display==='none';
+  f.style.display = open ? 'block' : 'none';
+  if(b) b.textContent = open ? '✕ قفل' : '➕ إضافة حساب';
+  if(open){ const n=el('nf-name'); if(n) setTimeout(()=>{try{n.focus()}catch(e){}},120) }
+}
 function setSType(t){sType=t;['cash','cred','ret'].forEach(x=>{const b=el('st-'+x);if(!b)return;const cm={cash:'tcash',cred:'tcred',ret:'tret'};const mm={cash:'cash',cred:'credit',ret:'return'};b.className=`to2 ${cm[x]}${mm[x]===t?' sel':''}`});const cg=el('scgrp');if(cg)cg.style.display=t==='credit'?'block':'none';
   const pg=el('paygrp'),pl=el('paylbl');
   if(pg) pg.style.display = t==='credit' ? 'none' : 'block';
@@ -1110,6 +1130,7 @@ async function recordSale(){
   const desc=el('sd')?.value.trim(),price=parseFloat(el('spr')?.value),qty=parseInt(el('sq')?.value)||1;
   const client=el('sc')?.value.trim(),note=el('sn2')?.value.trim(),prodId=el('sp')?.value,type=sType;
   if(!desc){toast('أدخل وصف البيع','r');return}if(!price||price<=0){toast('أدخل سعر صحيح','r');return}if(type==='credit'&&!client){toast('أدخل اسم العميل','r');return}
+  if(!prodId && !confirm('البيع ده مش مربوط بصنف من المخزون — الكمية مش هتتخصم من المخزون.\n\nتحب تكمّل؟')) return;
   const amount=price*qty;
   const sale={ts:ts(),dateStr:dStr(),desc,price,qty,amount,type,pay:(type==='credit'?'':sPay),client:client||'',note:note||'',prodId:prodId||''};
   await rpush('sales',sale);
@@ -1129,13 +1150,13 @@ async function recordSale(){
   sPay='cash';
   toast(`✅ تم — ${fmt(amount)} ج`,'g');sTab=0;renderSales();
 }
-async function delSale(key){if(!key||!confirm('حذف؟'))return;await db.ref(`${CUR}/sales/${key}`).remove();toast('تم الحذف','r')}
+async function delSale(key){if(ROLE && ROLE.role!=='owner'){toast('مش مسموح','r');return}if(!key||!confirm('حذف؟'))return;await db.ref(`${CUR}/sales/${key}`).remove();toast('تم الحذف','r')}
 
 // ══════════════════════════════════════════
 //  STOCK
 // ══════════════════════════════════════════
 let iTab=0,sFilter='all',stockQ='',stockLimit=40;
-function setITab(i){iTab=i;document.querySelectorAll('#ittabs .tab').forEach((b,j)=>b.classList.toggle('on',i===j));renderStock()}
+function setITab(i){iTab=i;document.querySelectorAll('#ittabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.i===String(i)));renderStock()}
 function renderStock(){
   const stock=DATA.stock||{},prods=allP();
   let html='';
@@ -1199,7 +1220,7 @@ async function addProd(){
 //  ACCOUNTS
 // ══════════════════════════════════════════
 let aTab=0,tType='income';
-function setATab(i){aTab=i;document.querySelectorAll('#atabs .tab').forEach((b,j)=>b.classList.toggle('on',i===j));renderAcc()}
+function setATab(i){aTab=i;document.querySelectorAll('#atabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.i===String(i)));renderAcc()}
 function renderAcc(){
   const sales=DATA.sales||[],txns=DATA.txns||[],creds=DATA.creds||[],obligs=DATA.obligs||[];
   const rev=sales.filter(s=>s.type!=='return').reduce((a,b)=>a+b.amount,0);
@@ -1683,4 +1704,4 @@ function shareLabelsPdf(){
 
 </script>
 </body>
-</html>
+  </html>
