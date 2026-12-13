@@ -256,6 +256,15 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .scan-line .slb{display:flex;align-items:center;gap:.4rem}
 .scan-line .p{margin-inline-start:auto;font-weight:700;color:var(--primary,#0E5F4A);white-space:nowrap;font-variant-numeric:tabular-nums}
 .sq{flex:0 0 auto;width:28px;height:28px;border-radius:8px;background:var(--card,#fff);border:1px solid var(--b2,#D6C9B4);font-weight:700;color:var(--t1,#2A2118)}
+.srow{display:flex;align-items:center;gap:.55rem;padding:.55rem 0;border-bottom:1px dashed #D8E4DD}
+.srow:last-child{border:none}
+.sico{width:34px;height:34px;border-radius:10px;background:var(--primary-t);display:flex;align-items:center;justify-content:center;font-size:1rem}
+.sin{flex:1;min-width:0}
+.snm{font-weight:700;font-size:.85rem;color:var(--t1)}
+.sus{font-size:.7rem;color:var(--t2);font-family:monospace}
+.schip{font-size:.68rem;font-weight:700;padding:.18rem .5rem;border-radius:999px;white-space:nowrap}
+.schip-o{background:var(--coral-t);color:var(--coral-d)}
+.schip-e{background:var(--primary-t);color:var(--primary)}
 .code-tag{font-size:.62rem;color:var(--t2);font-family:monospace;direction:ltr;letter-spacing:.5px}
 @media print{#fab-scan,#scan-ov,.bnav,.topbar{display:none!important}}
 </style>
@@ -267,7 +276,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="llogo">إنوثه</div>
     <div class="lsub">لوحة إدارة المحل — ملوي/المنيا</div>
     <label class="fl">📧 إيميل المشرف</label>
-    <input class="li" type="email" id="le" dir="ltr" autocomplete="username" placeholder="name@example.com" onkeydown="if(event.key==='Enter')el('lp').focus()">
+    <input class="li" type="text" id="le" dir="ltr" autocomplete="username" placeholder="اسم الدخول أو الإيميل" onkeydown="if(event.key==='Enter')el('lp').focus()">
     <label class="fl" style="margin-top:.7rem">🔑 كلمة السر</label>
     <input class="li" type="password" id="lp" autocomplete="current-password" placeholder="كلمة سر الحساب" onkeydown="if(event.key==='Enter')login()">
     <button class="lbtn" id="lbtn" onclick="login()">دخول ←</button>
@@ -364,6 +373,27 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div id="obody"></div>
   </div>
 
+  <div class="page" id="pg-staff">
+    <div class="pt">👥 الموظفين والحسابات</div>
+    <div class="ps">٣ مالكين بصلاحية كاملة، والباقي موظفين يبيعوا ويعدّلوا المخزون بس</div>
+    <div class="card">
+      <div class="ctitle">➕ إضافة حساب</div>
+      <div class="fg"><label class="fl">اسم الموظف</label><input class="fi" id="nf-name" placeholder="أحمد محمد"></div>
+      <div class="fg"><label class="fl">اسم الدخول (حروف إنجليزي أو أرقام)</label><input class="fi" id="nf-user" dir="ltr" placeholder="ahmed" autocomplete="off"></div>
+      <div class="fg"><label class="fl">الصلاحية</label><div class="tg">
+        <button class="to2 tcash sel" id="nf-employee" onclick="setNewRole('employee')">👤<br>موظف</button>
+        <button class="to2 tcred" id="nf-owner" onclick="setNewRole('owner')">👑<br>مالك</button>
+      </div></div>
+      <div class="fg"><label class="fl">كلمة السر (٨ حروف على الأقل)</label><input class="fi" type="password" id="nf-pass" autocomplete="new-password"></div>
+      <button class="btn btn-gold" id="nf-btn" onclick="addStaff()">➕ إنشاء الحساب</button>
+      <div class="ps" style="margin-top:.5rem">الموظف يدخل باسم الدخول وكلمة السر بس — من غير إيميل.</div>
+    </div>
+    <div class="card" style="margin-top:.7rem">
+      <div class="ctitle">📋 الحسابات</div>
+      <div id="staff-list"><div class="ps">جاري التحميل...</div></div>
+    </div>
+  </div>
+
   <div class="page" id="pg-set">
     <div class="pt">⚙️ الإعدادات</div>
     <div class="ps">بيانات المحل وكلمة المرور</div>
@@ -374,6 +404,11 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
       <div class="fg"><label class="fl">رقم الهاتف</label><input class="fi" id="st-phone" value="01009399545"></div>
       <div class="fg"><label class="fl">واتساب</label><input class="fi" id="st-wa" value="201009399545"></div>
       <button class="btn btn-gold" onclick="saveSet()">💾 حفظ</button>
+    </div>
+    <div class="card" style="margin-top:.7rem" data-owner-only>
+      <div class="ctitle">👥 الموظفين والحسابات</div>
+      <div class="ps" style="margin-bottom:.6rem">أضف موظفين يبيعوا ويعدّلوا المخزون من غير ما يشوفوا الحسابات أو الأرباح.</div>
+      <button class="btn btn-out" onclick="goPage('pg-staff')">👥 إدارة الموظفين</button>
     </div>
     <div class="card" style="margin-top:.7rem">
       <div class="ctitle">تغيير كلمة المرور</div>
@@ -432,6 +467,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 
 <div id="toast"></div>
 
+<script src="roles.js"></script>
 <script>
 // ══════════════════════════════════════════
 //  FIREBASE INIT
@@ -479,11 +515,19 @@ function wireAuth(){
   if(!window.firebase || !firebase.auth) return;
   try{
     el('le').value = getEmail();
-    firebase.auth().onAuthStateChanged(function(u){
+    firebase.auth().onAuthStateChanged(async function(u){
       if(u){
+        const r = await loadRole(u);
+        if(!r || r.role === 'none'){
+          el('lerr').textContent = 'الحساب ده مش متفعّل — كلّم صاحب المحل';
+          el('lerr').style.display = 'block';
+          try{ firebase.auth().signOut() }catch(e){}
+          return;
+        }
+        ROLE = r; applyRole();
         el('login').style.display='none';
         if(el('app').style.display!=='block') el('branch-sel').style.display='flex';
-        const st=el('fbstat'); if(st){st.className='fbconn';st.textContent='✅ داخل بحساب '+u.email;}
+        const st=el('fbstat'); if(st){st.className='fbconn';st.textContent='✅ داخل بحساب '+(ROLE.name||u.email);}
       } else {
         el('login').style.display='flex';
         el('branch-sel').style.display='none';
@@ -589,7 +633,7 @@ function attachListeners(){
 //  AUTH
 // ══════════════════════════════════════════
 function login(){
-  const email=(el('le').value||'').trim(), pass=el('lp').value||'';
+  const email=roleEmail(el('le').value||''), pass=el('lp').value||'';
   const show=m=>{ el('lerr').textContent=m; el('lerr').style.display='block'; };
   if(!email||!pass){ show('اكتب الإيميل وكلمة السر'); return; }
   if(!window.firebase||!firebase.auth){ show('لسه بيتصل بـ Firebase — استنى ثانية وجرب تاني'); return; }
@@ -608,7 +652,8 @@ function enterBranch(br){
   CUR=br;
   el('branch-sel').style.display='none';
   el('app').style.display='block';
-  applyBranding(); attachListeners(); initApp();
+  applyBranding(); attachListeners(); initApp(); applyRole();
+  if(ROLE.role==='employee') goPage('pg-sales');
 }
 function switchBranch(){el('app').style.display='none';el('branch-sel').style.display='flex';listeners.forEach(off=>off());listeners=[]}
 function logout(){try{firebase.auth().signOut()}catch(e){}el('login').style.display='flex';el('branch-sel').style.display='none';el('app').style.display='none';el('lp').value='';listeners.forEach(off=>off());listeners=[]}
@@ -638,8 +683,8 @@ function chgPass(){const p=el('pn').value||'';if(p.length<8){toast('كلمة ا�
 //  NAV
 // ══════════════════════════════════════════
 const navMap={'pg-dash':'nb-dash','pg-sales':'nb-sales','pg-stock':'nb-stock','pg-acc':'nb-acc','pg-orders':'nb-orders','pg-set':'nb-set'};
-const rendMap={'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>renderStock(),'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders()};
-function goPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]()}
+const rendMap={'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>renderStock(),'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff()};
+function goPage(id){if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]()}
 function initApp(){const d=new Date();el('tdate').textContent=d.toLocaleDateString('ar-EG',{weekday:'short',month:'long',day:'numeric'});renderDash();checkNotifs();updateSyncBar()}
 
 // ══════════════════════════════════════════
