@@ -208,6 +208,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .pay-row:last-child{border:none}
 .pay-row b{font-variant-numeric:tabular-nums;color:var(--primary);white-space:nowrap}
 .pay-row .pc{color:var(--t3);font-size:.7rem;font-weight:600}
+#ochips .chip{font-size:.7rem;padding:.34rem .62rem}
 .pay-tag{font-size:.66rem;font-weight:700;padding:.1rem .4rem;border-radius:999px;background:var(--card2);color:var(--t2);white-space:nowrap}
 .pcell{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;padding:.55rem .6rem;border-radius:12px;border:1.5px solid var(--b2);background:var(--card);font-family:inherit;text-align:right;cursor:pointer;min-width:0}
 .pcell.sel{border-color:var(--primary);background:var(--primary-t)}
@@ -225,6 +226,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .alrow .ar-go{color:var(--primary);font-size:.74rem;white-space:nowrap}
 .stk-meta{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.74rem;color:var(--t2);margin:-.2rem 0 .55rem}
 .stk-meta b{color:var(--primary);font-variant-numeric:tabular-nums}
+.loadbar{display:flex;align-items:center;gap:.4rem;background:var(--amber-t);color:var(--amber);border:1px solid #EBD9B4;border-radius:var(--r2);padding:.5rem .7rem;margin-bottom:.62rem;font-size:.76rem;font-weight:700}
 .addbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:.4rem;padding:.78rem .6rem;margin-bottom:.72rem;border-radius:var(--r2);border:1.5px dashed var(--primary);background:var(--primary-t);color:var(--primary);font-family:inherit;font-weight:800;font-size:.88rem;cursor:pointer}
 .addbtn:active{transform:scale(.99)}
 .bl-out{margin-top:1.2rem;padding:.7rem 1.3rem;border-radius:12px;border:1px solid var(--b2);background:#fff;color:var(--t2);font-family:inherit;font-weight:700;font-size:.84rem;cursor:pointer}
@@ -340,7 +342,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v14</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v15</div>
   </div>
 </div>
 
@@ -873,6 +875,8 @@ const rdel  = path => ref(path).remove();
 
 // In-memory cache (updated by listeners)
 let DATA = { stock:{}, sales:[], txns:[], creds:[], obligs:[], orders:[], custom:[] };
+let DATA_READY = false;   // أول ما تيجي أول دفعة مبيعات من Firebase
+function loadingBar(){ return DATA_READY ? '' : '<div class="loadbar">⏳ بيحمّل بيانات المحل… الأرقام لسه مش نهائية</div>' }
 
 // Default products
 const PRODS_LADIES=[
@@ -917,7 +921,7 @@ function attachListeners(){
     listeners.push(() => r.off('value', fn));
   };
   listen('stock','stock', v=>v||{});
-  listen('sales','sales', v=>v?Object.values(v):[]);
+  listen('sales','sales', v=>{ DATA_READY=true; return v?Object.values(v):[] });
   listen('txns','txns', v=>v?Object.values(v):[]);
   listen('creds','creds', v=>v?Object.values(v):[]);
   listen('obligs','obligs', v=>v?Object.values(v):[]);
@@ -990,6 +994,7 @@ function chgPass(){const p=el('pn').value||'';if(p.length<8){toast('كلمة ا�
 const navMap={'pg-dash':'nb-dash','pg-sales':'nb-sales','pg-stock':'nb-stock','pg-acc':'nb-acc','pg-orders':'nb-orders','pg-set':'nb-set'};
 const rendMap={'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>renderStock(),'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff()};
 function goPage(id){if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]()}
+setTimeout(()=>{ if(!DATA_READY){ DATA_READY=true; try{ renderDash(); renderSales(); }catch(e){} } }, 7000);
 function initApp(){const d=new Date();el('tdate').textContent=d.toLocaleDateString('ar-EG',{weekday:'short',month:'long',day:'numeric'});renderDash();checkNotifs();updateSyncBar()}
 
 // ══════════════════════════════════════════
@@ -1032,9 +1037,9 @@ function renderDash(){
   const pendN=(orders||[]).filter(o=>o.status==='pending').length;
   const h=d.getHours();
   el('greet').textContent=(h<12?'صباح الخير':h<18?'مساء الخير':'مساء النور')+' 👋 — '+todayS;
-  el('d-kpis').innerHTML=`
+  el('d-kpis').innerHTML=loadingBar()+`
     <div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(todayNet)}</div><div class="klbl">مبيعات اليوم (ج)</div></div>
-    <div class="kpi kg2"><div class="kico">📅</div><div class="kval">${fmt(monthRev)}</div><div class="klbl">مبيعات الشهر</div></div>
+    <div class="kpi kg2"><div class="kico">📅</div><div class="kval">${fmt(monthRev)}</div><div class="klbl">مبيعات الشهر (ج)</div></div>
     <div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(totalCred)}</div><div class="klbl">ديون العملاء (ج)</div></div>
     <div class="kpi kg4"><div class="kico">🛒</div><div class="kval">${pendN}</div><div class="klbl">طلبات تنتظر</div></div>`;
   const prods=allP();
@@ -1043,8 +1048,8 @@ function renderDash(){
   let alerts='';
   if(outP.length||lowP.length){
     const parts=[];
-    if(outP.length) parts.push(outP.length+' نفذ');
-    if(lowP.length) parts.push(lowP.length+' قرب يخلص');
+    if(outP.length) parts.push(fmt(outP.length)+' نفذ');
+    if(lowP.length) parts.push(fmt(lowP.length)+' قرب يخلص');
     alerts=`<div class="alrow" onclick="goPage('pg-stock');iTab=0;sFilter='all';stockLimit=40;renderStock()"><span class="ar-i">${outP.length?'🚨':'⚠️'}</span><span class="ar-t">${parts.join(' · ')}</span><span class="ar-go">اعرض ←</span></div>`;
   } else {
     alerts=`<div class="alrow ok"><span class="ar-i">✅</span><span class="ar-t">المخزون في حالة جيدة</span></div>`;
@@ -1086,7 +1091,7 @@ function renderSales(){
   if(sTab===0){
     const md=[];for(let i=5;i>=0;i--){const dd=new Date(d.getFullYear(),d.getMonth()-i,1);const lbl=dd.toLocaleDateString('ar-EG',{month:'short'});const val=all.filter(s=>{const sd=new Date(s.ts);return sd.getMonth()===dd.getMonth()&&sd.getFullYear()===dd.getFullYear()&&s.type!=='return'}).reduce((a,b)=>a+b.amount,0);md.push({lbl,val})}
     const mx=Math.max(...md.map(m=>m.val),1);
-    html=`${pbar}<div class="kgrid"><div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(cash+cred-ret)}</div><div class="klbl">صافي</div></div><div class="kpi kg2"><div class="kico">💰</div><div class="kval">${fmt(cash)}</div><div class="klbl">مدفوع</div></div><div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(cred)}</div><div class="klbl">آجل</div></div><div class="kpi kg5"><div class="kico">🔄</div><div class="kval">${fmt(ret)}</div><div class="klbl">مرتجعات</div></div></div>
+    html=`${pbar}${loadingBar()}<div class="kgrid"><div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(cash+cred-ret)}</div><div class="klbl">صافي (ج)</div></div><div class="kpi kg2"><div class="kico">💰</div><div class="kval">${fmt(cash)}</div><div class="klbl">مدفوع (ج)</div></div><div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(cred)}</div><div class="klbl">آجل (ج)</div></div><div class="kpi kg5"><div class="kico">🔄</div><div class="kval">${fmt(ret)}</div><div class="klbl">مرتجعات (ج)</div></div></div>
     ${payCard(f)}
     <div class="card"><div class="ctitle">📊 آخر 6 شهور</div><div class="chart">${md.map(m=>{const h=Math.max(3,Math.round(m.val/mx*100));return`<div class="bc"><div class="bv">${m.val>0?(m.val/1000).toFixed(0)+'k':''}</div><div class="bw"><div class="b bgold" style="height:${h}%"></div></div><div class="bl2">${m.lbl}</div></div>`}).join('')}</div></div>
     <div class="card"><div class="ctitle">آخر العمليات</div>${!f.length?'<p style="color:var(--t3);font-size:.8rem;text-align:center;padding:1rem">لا توجد مبيعات</p>':f.slice(-6).reverse().map(s=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${s.desc}</div><div class="tm">${s.dateStr}${s.client?' · '+s.client:''}</div></div><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div></div>`).join('')}</div>`;
@@ -1216,8 +1221,8 @@ function renderStock(){
     const val=prods.reduce((a,p)=>a+(stock[p.id]||0)*p.price,0);
     const owner=!(ROLE && ROLE.role==='employee');
     html=`<input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${stockQ.replace(/"/g,'&quot;')}" oninput="stockSearch(this.value)" style="margin-bottom:.5rem">
-    <div class="chips">${[['all','الكل '+prods.length],['ok','متوفر '+okN],['low','قرب يخلص '+lowN],['out','نفذ '+out]].map(([k,l])=>`<button class="chip ${sFilter===k?'on':''}" onclick="sFilter='${k}';stockLimit=40;renderStock()">${l}</button>`).join('')}</div>
-    <div class="stk-meta"><span>${filtered.length} صنف معروض</span>${owner?`<span>قيمة المخزون: <b>${fmt(val)} ج</b></span>`:''}</div>
+    <div class="chips">${[['all','الكل '+fmt(prods.length)],['ok','متوفر '+fmt(okN)],['low','قرب يخلص '+fmt(lowN)],['out','نفذ '+fmt(out)]].map(([k,l])=>`<button class="chip ${sFilter===k?'on':''}" onclick="sFilter='${k}';stockLimit=40;renderStock()">${l}</button>`).join('')}</div>
+    <div class="stk-meta"><span>${fmt(filtered.length)} صنف معروض</span>${owner?`<span>قيمة المخزون: <b>${fmt(val)} ج</b></span>`:''}</div>
     <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" onclick="sFilter='${c}';stockLimit=40;renderStock()">${c==='all'?'كل الأقسام':c}</button>`).join('')}</div>
     ${filtered.sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).slice(0,stockLimit).map(p=>stockCard(p,stock)).join('')}${filtered.length>stockLimit?`<button class="btn btn-out" style="margin-top:.4rem" onclick="stockMore()">عرض المزيد (${filtered.length-stockLimit} باقي)</button>`:''}`;
   } else if(iTab===1){
@@ -1279,7 +1284,7 @@ function renderAcc(){
   const ob=obligs.filter(o=>!o.done).reduce((a,o)=>a+o.remaining,0);
   const cash=rev-ret+inc-exp;
   let html='';
-  if(aTab===0){html=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:.62rem;margin-bottom:.72rem"><div class="fc fc-g"><h4>💵 النقدية</h4><div class="fcv">${fmt(cash)}</div></div><div class="fc fc-gold"><h4>📈 صافي الربح</h4><div class="fcv">${fmt(cash-ob)}</div></div><div class="fc fc-o"><h4>📒 الديون</h4><div class="fcv">${fmt(cred)}</div></div><div class="fc fc-b"><h4>📋 الالتزامات</h4><div class="fcv">${fmt(ob)}</div></div></div><div class="card"><div class="ctitle">تفصيل</div>${[['💰 إجمالي المبيعات','i',fmt(rev)],['🔄 مرتجعات','-',fmt(ret)],['💵 دخل إضافي','i',fmt(inc)],['📤 المصروفات','-',fmt(exp)]].map(([l,t,v])=>`<div class="rep-row"><div class="rep-lbl">${l}</div><div class="rep-val" style="color:${t==='i'?'var(--green)':'var(--red)'}">${t==='-'?'- ':''}${v} ج</div></div>`).join('')}<div class="rep-row" style="border-top:2px solid var(--b);margin-top:.3rem;padding-top:.7rem"><div class="rep-lbl" style="font-weight:700">💵 الصافي</div><div class="rep-val" style="color:var(--gold)">${fmt(cash)} ج</div></div></div>`}
+  if(aTab===0){html=`<div class="kgrid"><div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(cash)}</div><div class="klbl">النقدية (ج)</div></div><div class="kpi kg2"><div class="kico">📈</div><div class="kval">${fmt(cash-ob)}</div><div class="klbl">صافي الربح (ج)</div></div><div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(cred)}</div><div class="klbl">ديون العملاء (ج)</div></div><div class="kpi kg4"><div class="kico">📋</div><div class="kval">${fmt(ob)}</div><div class="klbl">الالتزامات (ج)</div></div></div><div class="card"><div class="ctitle">تفصيل</div>${[['💰 إجمالي المبيعات','i',fmt(rev)],['🔄 مرتجعات','-',fmt(ret)],['💵 دخل إضافي','i',fmt(inc)],['📤 المصروفات','-',fmt(exp)]].map(([l,t,v])=>`<div class="rep-row"><div class="rep-lbl">${l}</div><div class="rep-val" style="color:${t==='i'?'var(--green)':'var(--red)'}">${t==='-'?'- ':''}${v} ج</div></div>`).join('')}<div class="rep-row" style="border-top:2px solid var(--b);margin-top:.3rem;padding-top:.7rem"><div class="rep-lbl" style="font-weight:700">💵 الصافي</div><div class="rep-val" style="color:var(--gold)">${fmt(cash)} ج</div></div></div>`}
   else if(aTab===1){const all=[...sales.map(s=>({...s,_t:s.type==='return'?'e':'i',_d:(s.type==='return'?'🔄 ':'💵 ')+s.desc})),...txns.map(t=>({...t,_t:t.type==='income'?'i':'e',_d:(t.type==='income'?'💰 ':'📤 ')+t.desc}))].sort((a,b)=>b.ts-a.ts);html=`<div class="card"><div class="ctitle">كل الحركات (${all.length})</div>${!all.length?'<p style="color:var(--t3);text-align:center;padding:1rem;font-size:.8rem">لا توجد حركات</p>':all.slice(0,60).map(t=>`<div class="tr t${t._t}"><div class="tic">${t._t==='i'?'📥':'📤'}</div><div class="tin"><div class="td">${t._d}</div><div class="tm">${t.dateStr||''}</div></div><div class="ta">${t._t==='e'?'-':'+'} ${fmt(t.amount)} ج</div></div>`).join('')}</div>`}
   else if(aTab===2){html=`<div class="al alw" style="margin-bottom:.72rem"><div class="aic">📒</div><div class="atx"><strong>إجمالي ديون: ${fmt(cred)} ج</strong></div></div>${!creds.length?`<div class="empty"><div class="eico">📒</div><h3>لا يوجد ديون</h3></div>`:creds.map((c,i)=>{const rem=c.amount-(c.paid||0),pct=c.amount>0?Math.round((c.paid||0)/c.amount*100):0;return`<div class="dc"><div class="dch"><div class="dcn">👤 ${c.name}</div><div class="dca">${fmt(rem)} ج</div></div><div class="dcm">إجمالي: ${fmt(c.amount)} ج | مدفوع: ${fmt(c.paid||0)} ج</div><div class="dcp"><div class="dcf" style="width:${pct}%"></div></div><div class="dca2"><button class="paybtn" onclick="collectCred('${c._key}','${c.name}',${c.amount},${c.paid||0})">💵 دفعة</button><button class="delbtn2" onclick="delItem('creds','${c._key}')">حذف</button></div></div>`}).join('')}`}
   else if(aTab===3){html=`${!obligs.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد التزامات</h3></div>`:obligs.map((o,i)=>`<div class="dc"><div class="dch"><div class="dcn">${o.name}</div><div class="dca">${fmt(o.remaining)} ج</div></div><div class="dcm">إجمالي: ${fmt(o.total)} ج</div><div class="dca2"><button class="paybtn" onclick="payOblig('${o._key}',${o.remaining})">💵 دفعة</button><button class="delbtn2" onclick="delItem('obligs','${o._key}')">حذف</button></div></div>`).join('')}`}
