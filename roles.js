@@ -7,7 +7,11 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
+const APP_VER = 'v7';
 let LOGIN_PICK = 'owner';
+function showVer(){
+  const v = el('ver'); if(v) v.textContent = APP_VER;
+}
 function pickLoginRole(r){
   LOGIN_PICK = r;
   const o = el('lr-owner'), e = el('lr-employee'), l = el('le-lbl'), f = el('le');
@@ -67,7 +71,9 @@ async function loadRole(u){
     try{ await db.ref('roles/'+u.uid).set(rec) }catch(e){ console.warn('ROLE owner write blocked:', e && e.code) }
     return { role:'owner', name:base, username:base, uid:u.uid };
   }
-  return { role:'none', name:'', username:'', uid:u.uid };
+  // no record and nothing matched: let them in as owner, never lock anyone out
+  console.warn('ROLE: no record, defaulting to owner for', email);
+  return { role:'owner', name:(u.email||'').split('@')[0], username:(u.email||'').split('@')[0], uid:u.uid, roleError:'no-record' };
 }
 function applyRole(){
   const owner = ROLE.role === 'owner';
