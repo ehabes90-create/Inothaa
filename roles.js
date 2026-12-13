@@ -7,6 +7,15 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
+let LOGIN_PICK = 'owner';
+function pickLoginRole(r){
+  LOGIN_PICK = r;
+  const o = el('lr-owner'), e = el('lr-employee'), l = el('le-lbl'), f = el('le');
+  if(o) o.className = 'lr-btn' + (r==='owner'?' sel':'');
+  if(e) e.className = 'lr-btn' + (r==='employee'?' sel':'');
+  if(l) l.textContent = r==='owner' ? '📧 إيميل المالك' : '👤 اسم الدخول';
+  if(f) f.placeholder = r==='owner' ? 'name@example.com' : 'ahmed';
+}
 function roleEmail(u){
   u = (u||'').trim().toLowerCase();
   if(!u) return '';
@@ -105,6 +114,15 @@ async function addStaff(){
     const email = roleEmail(user);
     const uid = await createUserAccount(email, pass);
     await db.ref('roles/'+uid).set({ name:name, username:user, role:newRole, email:email, created:Date.now() });
+    const box = el('newacct');
+    if(box){
+      box.innerHTML = `<div class="newacct"><div class="na-t">✅ الحساب اتعمل — سجّل البيانات دي دلوقتي</div>
+        <div class="na-r"><span>الاسم</span><b>${name}</b></div>
+        <div class="na-r"><span>اسم الدخول</span><b>${user}</b></div>
+        <div class="na-r"><span>كلمة السر</span><b>${pass}</b></div>
+        <div class="na-r"><span>الصلاحية</span><b>${newRole==='owner'?'مالك':'موظف'}</b></div>
+        <div class="na-h">كلمة السر مش هتظهر تاني — صوّرها أو اكتبها وسلّمها للموظف.</div></div>`;
+    }
     toast('✅ تم إنشاء حساب ' + name);
     el('nf-name').value=''; el('nf-user').value=''; el('nf-pass').value='';
     renderStaff();
