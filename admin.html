@@ -1013,6 +1013,13 @@ function renderScanLines(){
       <span style="font-weight:700;color:var(--primary)">${fmt(x.p.price*x.q)}</span></div>`).join('') +
     `<div style="display:flex;justify-content:space-between;padding-top:.5rem;font-weight:700"><span>الإجمالي</span><span style="color:var(--primary)">${fmt(scanTotal())} ج</span></div></div>`;
   const tb=el('stotv'); if(tb){ tb.parentElement.style.display='block'; tb.textContent='الإجمالي: '+fmt(scanTotal())+' جنيه' }
+  const ovl=el('scan-list');
+  if(ovl && el('scan-ov').style.display==='flex'){
+    ovl.innerHTML = items.length
+      ? items.map(x=>`<div class="sline"><span>${x.p.emoji}</span><span class="g">${x.p.name} <span class="c" style="color:#9fd">${codeOf(x.p)}</span></span><b>× ${x.q}</b><b style="color:#7fe0b0">${fmt(x.p.price*x.q)}</b></div>`).join('')
+        + `<div class="sline" style="background:rgba(255,255,255,.14)"><span class="g"><b>الإجمالي</b></span><b>${fmt(scanTotal())} ج</b></div>`
+      : '<div style="color:rgba(255,255,255,.6);font-size:.8rem;text-align:center;padding:.6rem">لسه مفيش أصناف — امسح كود</div>';
+  }
 }
 function scanStep(id,d){
   const k=String(id); saleCart[k]=(saleCart[k]||0)+d;
