@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#FAF6EF">
 <link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="أنوثه">
@@ -313,7 +314,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v10</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v11</div>
   </div>
 </div>
 
@@ -824,6 +825,9 @@ const fmt = n => Math.round(n||0).toLocaleString('ar-EG');
 const dStr = (d=new Date()) => d.toLocaleDateString('ar-EG');
 const ts = () => Date.now();
 const getEmail = () => { try{ return localStorage.getItem('ina_email') || 'ehab_es90@yahoo.com' }catch(e){ return 'ehab_es90@yahoo.com' } };
+// آيفون؟ واتثبت على الشاشة؟
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+const IS_STANDALONE = (navigator.standalone === true) || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
 
 // ══════════════════════════════════════════
 //  FIREBASE READ/WRITE HELPERS
@@ -1244,6 +1248,7 @@ let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferredPrompt=e;
   ['install-btn','install-btn2'].forEach(id=>{const b=el(id); if(b) b.textContent='📲 تثبيت التطبيق (متاح)'}); });
 async function installApp(){
+  if(IS_IOS){ toast('من سفاري: دوس زرار المشاركة ⬆️ وبعدها «إضافة إلى الشاشة الرئيسية»',''); return }
   if(!deferredPrompt){ toast('من قائمة المتصفح ⋮ اختار «تثبيت التطبيق»',''); return }
   deferredPrompt.prompt();
   try{ const r=await deferredPrompt.userChoice; toast(r.outcome==='accepted'?'✅ تم التثبيت':'تم الإلغاء', r.outcome==='accepted'?'g':'') }catch(e){}
@@ -1263,16 +1268,23 @@ function scanModeNow(){
   return 'lookup';
 }
 let jsQRLoading=null;
+function loadScript(src){
+  return new Promise((res,rej)=>{
+    const s=document.createElement('script');
+    s.src=src; s.async=true;
+    s.onload=()=>res(true);
+    s.onerror=()=>{ try{ s.remove() }catch(e){}; rej(new Error('load')) };
+    document.head.appendChild(s);
+  });
+}
 function loadJsQR(){
   if(window.jsQR) return Promise.resolve(true);
   if(jsQRLoading) return jsQRLoading;
-  jsQRLoading=new Promise(res=>{
-    const s=document.createElement('script');
-    s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
-    s.onload=()=>res(!!window.jsQR);
-    s.onerror=()=>{ jsQRLoading=null; res(false) };
-    document.head.appendChild(s);
-  });
+  // القارئ بقى معانا في التطبيق — بيشتغل من غير نت. لو الملف مش موجود، بنجيب نسخة من النت.
+  jsQRLoading = loadScript('jsqr.js')
+    .catch(()=>loadScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'))
+    .then(()=>!!window.jsQR)
+    .catch(()=>{ jsQRLoading=null; return false });
   return jsQRLoading;
 }
 async function openScan(mode){
@@ -1425,6 +1437,12 @@ async function quickSet(id){
 /* ── printable QR labels ── */
 function printLabels(){
   if(typeof qrcode!=='function'){ toast('مولّد الأكواد مش محمّل','r'); return }
+  // على الآيفون المثبت الطباعة مش شغالة، فبنعمل ملف PDF ونبعته للمشاركة
+  if(IS_IOS && IS_STANDALONE){ shareLabelsPdf(); return }
+  printLabelsWindow();
+}
+function printLabelsWindow(){
+  if(typeof qrcode!=='function'){ toast('مولّد الأكواد مش محمّل','r'); return }
   const prods=allP();
   const cells=prods.map(p=>{
     const q=qrcode(0,'M'); q.addData(codeOf(p)); q.make();
@@ -1468,12 +1486,158 @@ function backupCSV(){
   sec('الطلبات'); push('رقم الطلب','العميل','الهاتف','العنوان','التاريخ','الأصناف','الإجمالي','الدفع','الحالة');
   (DATA.orders||[]).forEach(o=>push(o.id,o.name,o.phone,o.address||'',o.dateStr,(o.items||[]).map(i=>i.name+' × '+i.qty).join(' | '),o.total,o.pay==='cash'?'عند الاستلام':'إلكتروني',o.status));
   const csv='\ufeff'+rows.join('\r\n');
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  a.download='anotha-'+B+'-'+new Date().toISOString().slice(0,10)+'.csv';
-  document.body.appendChild(a); a.click(); a.remove();
-  toast('⬇️ نزلت النسخة الاحتياطية','g');
+  saveFileIosAware(new Blob([csv],{type:'text/csv;charset=utf-8'}), 'anotha-'+B+'-'+new Date().toISOString().slice(0,10)+'.csv', 'نزلت النسخة الاحتياطية');
 }
+/* ══════════════════════════════════════════
+   حفظ الملفات: آيفون بمشاركة، وأندرويد/كمبيوتر بتنزيل عادي
+   ══════════════════════════════════════════ */
+function iosCanShareFiles(){
+  try{ return !!(window.File && navigator.share && navigator.canShare) }catch(e){ return false }
+}
+function saveFileIosAware(blob, filename, doneMsg){
+  if(IS_IOS && iosCanShareFiles()){
+    let file = null;
+    try{ file = new File([blob], filename, {type: blob.type || 'application/octet-stream'}) }catch(e){ file = null }
+    let ok = false;
+    try{ ok = !!file && navigator.canShare({files:[file]}) }catch(e){ ok = false }
+    if(ok){
+      navigator.share({files:[file], title: filename})
+        .then(()=>toast('✅ ' + (doneMsg || 'الملف جاهز — اختار «حفظ في الملفات»'),'g'))
+        .catch(err=>{
+          const n = (err && err.name) || '';
+          if(n === 'AbortError'){ toast('اتلغى الحفظ — جرب تاني وقت ما تحب','') }
+          else { toast('مش قادر أفتح المشاركة — افتح الصفحة من سفاري','r') }
+        });
+      return true;
+    }
+  }
+  try{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+    toast('⬇️ ' + (doneMsg || 'تم التنزيل'),'g');
+  }catch(e){ toast('مش قادر أنزّل الملف','r') }
+  return false;
+}
+
+/* ══════════════════════════════════════════
+   ملصقات الأكواد كملف PDF — للآيفون المثبت
+   ══════════════════════════════════════════ */
+function fitText(ctx, txt, maxW){
+  txt = String(txt || '');
+  if(ctx.measureText(txt).width <= maxW) return txt;
+  let out = txt;
+  while(out.length > 1 && ctx.measureText(out + '…').width > maxW) out = out.slice(0, -1);
+  return out + '…';
+}
+function buildLabelSheets(items){
+  const PX = 200/25.4;                      // بكسل لكل مم (200 نقطة في البوصة)
+  const PT = 200/72;                        // بكسل لكل نقطة خط
+  const W = Math.round(210*PX), H = Math.round(297*PX);
+  const m = Math.round(8*PX), gap = Math.round(3*PX);
+  const cols = 4, cw = Math.floor((W - 2*m - (cols-1)*gap)/cols), ch = Math.round(36*PX);
+  const rows = Math.max(1, Math.floor((H - 2*m + gap)/(ch + gap)));
+  const per = cols*rows;
+  const sheets = [];
+  for(let start=0; start<items.length; start+=per){
+    const part = items.slice(start, start+per);
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    if(!ctx) throw new Error('no-canvas');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,W,H);
+    ctx.direction = 'rtl'; ctx.textAlign = 'center';
+    part.forEach((it, idx)=>{
+      const r = Math.floor(idx/cols), c = idx % cols;
+      const x = m + c*(cw+gap), y = m + r*(ch+gap);
+      ctx.strokeStyle = '#bbbbbb'; ctx.lineWidth = 1; ctx.setLineDash([6,4]);
+      ctx.strokeRect(x+0.5, y+0.5, cw-1, ch-1);
+      ctx.setLineDash([]);
+      const n = it.qr.getModuleCount();
+      const qsize = Math.min(cw-20, Math.round(23*PX));
+      const cell = Math.max(1, Math.floor(qsize/n)), real = cell*n;
+      const qx = x + Math.round((cw-real)/2), qy = y + 10;
+      ctx.fillStyle = '#000000';
+      for(let rr=0; rr<n; rr++){
+        for(let cc=0; cc<n; cc++){ if(it.qr.isDark(rr,cc)) ctx.fillRect(qx+cc*cell, qy+rr*cell, cell, cell) }
+      }
+      let ty = qy + real + Math.round(10*PT);
+      ctx.fillStyle = '#111111';
+      ctx.font = '700 ' + Math.round(8*PT) + 'px Cairo, sans-serif';
+      ctx.fillText(fitText(ctx, it.name, cw-16), x+cw/2, ty, cw-16);
+      ty += Math.round(9.5*PT);
+      ctx.fillStyle = '#0E5F4A';
+      ctx.font = '700 ' + Math.round(9*PT) + 'px Cairo, sans-serif';
+      ctx.fillText(fmt(it.price) + ' ج', x+cw/2, ty, cw-16);
+      ty += Math.round(7.5*PT);
+      ctx.fillStyle = '#555555';
+      ctx.font = Math.round(6.5*PT) + 'px monospace';
+      ctx.fillText(it.code, x+cw/2, ty, cw-16);
+    });
+    sheets.push(cv);
+  }
+  return sheets;
+}
+function dataUrlBytes(url){
+  const b64 = String(url).split(',')[1] || '';
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function labelsPdf(sheets){
+  const PW = 595.28, PH = 841.89;             // A4 بالنقاط
+  const enc = t => { const a = new Uint8Array(t.length); for(let i=0;i<t.length;i++) a[i] = t.charCodeAt(i) & 0xff; return a };
+  const chunks = []; let pos = 0; const off = [];
+  const put = u => { chunks.push(u); pos += u.length };
+  const obj = (n, body) => { off[n] = pos; put(enc(n + ' 0 obj\n' + body + '\nendobj\n')) };
+  put(enc('%PDF-1.4\n'));
+  const N = sheets.length || 1;
+  const kids = [];
+  for(let i=0;i<N;i++) kids.push((3+i*3) + ' 0 R');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + N + ' >>');
+  sheets.forEach((cv, i)=>{
+    const pageObj = 3+i*3, imgObj = pageObj+1, cntObj = pageObj+2;
+    const jpg = dataUrlBytes(cv.toDataURL('image/jpeg', 0.95));
+    const W = cv.width, H = cv.height;
+    obj(pageObj, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + imgObj + ' 0 R >> >> /Contents ' + cntObj + ' 0 R >>');
+    off[imgObj] = pos;
+    put(enc(imgObj + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + W + ' /Height ' + H + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n'));
+    put(jpg);
+    put(enc('\nendstream\nendobj\n'));
+    const content = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
+    off[cntObj] = pos;
+    put(enc(cntObj + ' 0 obj\n<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream\nendobj\n'));
+  });
+  const maxObj = 2 + N*3;
+  const xrefPos = pos;
+  let x = 'xref\n0 ' + (maxObj+1) + '\n0000000000 65535 f \n';
+  for(let i=1;i<=maxObj;i++) x += ('0000000000' + off[i]).slice(-10) + ' 00000 n \n';
+  put(enc(x));
+  put(enc('trailer\n<< /Size ' + (maxObj+1) + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF\n'));
+  const total = chunks.reduce((n,c)=>n+c.length,0);
+  const out = new Uint8Array(total);
+  let o = 0;
+  for(const c of chunks){ out.set(c, o); o += c.length }
+  return new Blob([out], {type:'application/pdf'});
+}
+function shareLabelsPdf(){
+  try{
+    if(typeof qrcode!=='function'){ toast('مولّد الأكواد مش محمّل','r'); return }
+    const items = allP().map(p=>{
+      const q = qrcode(0,'M'); q.addData(codeOf(p)); q.make();
+      return { name:p.name, price:p.price, code:codeOf(p), qr:q };
+    });
+    const sheets = buildLabelSheets(items);
+    const blob = labelsPdf(sheets);
+    const name = 'anotha-labels-' + new Date().toISOString().slice(0,10) + '.pdf';
+    saveFileIosAware(blob, name, 'ملف الملصقات جاهز — اختار «حفظ في الملفات» وبعدين اطبعه');
+  }catch(e){ toast('مش قادر أعمل ملف الملصقات','r') }
+}
+
 </script>
 </body>
 </html>
