@@ -233,24 +233,26 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 @media (max-width:430px){.tdate{display:none}.tright{gap:.5rem}.topbar{padding:.65rem .8rem}}
 #fab-scan{position:fixed;bottom:calc(5.2rem + env(safe-area-inset-bottom));left:1rem;width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;font-size:1.45rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(14,95,74,.35);z-index:160;border:2px solid #fff}
 #fab-scan:active{transform:scale(.94)}
-#scan-ov{display:none;position:fixed;inset:0;background:#0A1410;z-index:2000;flex-direction:column;align-items:center;justify-content:flex-start;padding:1rem;gap:.7rem}
-#scan-ov .sv{width:100%;max-width:520px;border-radius:16px;overflow:hidden;background:#000;position:relative;aspect-ratio:4/3}
+#scan-ov{display:none;position:fixed;inset:0;background:var(--bg,#FAF6EF);z-index:2000;flex-direction:column;align-items:center;justify-content:flex-start;padding:1rem;gap:.7rem;overflow:auto}
+#scan-ov .sv{width:100%;max-width:520px;border-radius:16px;overflow:hidden;background:#0B1F19;position:relative;aspect-ratio:4/3;box-shadow:0 10px 30px rgba(14,95,74,.18)}
 #scan-video{width:100%;height:100%;object-fit:cover}
-#scan-ov .frame{position:absolute;inset:14%;border:3px solid var(--coral);border-radius:14px;pointer-events:none}
-#scan-msg{color:#fff;font-size:.85rem;text-align:center;min-height:2.4em;line-height:1.5}
-#scan-list{width:100%;max-width:520px;overflow:auto;flex:1}
-.sline{display:flex;align-items:center;gap:.5rem;background:rgba(255,255,255,.07);color:#fff;border-radius:10px;padding:.55rem .7rem;margin-bottom:.4rem;font-size:.8rem}
+#scan-ov .frame{position:absolute;inset:14%;border:3px solid var(--primary,#0E5F4A);border-radius:14px;pointer-events:none}
+#scan-msg{color:var(--t1,#2A2118);font-size:.85rem;text-align:center;min-height:2.4em;line-height:1.5;font-weight:600}
+#scan-list{width:100%;max-width:520px;overflow:auto;flex:1;min-height:64px}
+#scan-lines-ov .scan-lines{margin-bottom:0}
+.sline{display:flex;align-items:center;gap:.5rem;background:var(--card,#fff);color:var(--t1,#2A2118);border:1px solid var(--b2,#D6C9B4);border-radius:10px;padding:.55rem .7rem;margin-bottom:.4rem;font-size:.8rem}
 .sline .g{flex:1}
+.sline .c{color:var(--primary,#0E5F4A);font-family:monospace;direction:ltr}
 .scan-in{display:flex;gap:.5rem;width:100%;max-width:520px}
-.scan-in input{flex:1;padding:.7rem .8rem;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:.9rem;text-align:center;letter-spacing:1px}
-.scan-in button{padding:.7rem 1rem;border-radius:10px;background:var(--coral);color:#3A1812;font-weight:700;font-size:.85rem}
-#scan-close{position:absolute;top:.6rem;left:.6rem;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:1.1rem;z-index:5}
-.scan-lines{background:var(--primary-t);border:1px solid #BFDCCE;border-radius:var(--r2);padding:.6rem;margin-bottom:.8rem}
+.scan-in input{flex:1;padding:.7rem .8rem;border-radius:10px;border:1px solid var(--b2,#D6C9B4);background:#fff;color:var(--t1,#2A2118);font-size:.9rem;text-align:center;letter-spacing:1px}
+.scan-in button{padding:.7rem 1rem;border-radius:10px;background:var(--coral,#E0897C);color:#3A1812;font-weight:700;font-size:.85rem;border:none}
+#scan-close{position:absolute;top:.6rem;left:.6rem;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.94);color:var(--t1,#2A2118);font-size:1.1rem;z-index:5;border:none;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.scan-lines{background:var(--primary-t,#E2EFE9);border:1px solid #BFDCCE;border-radius:var(--r2,12px);padding:.6rem;margin-bottom:.8rem}
 .scan-line{display:flex;align-items:center;gap:.45rem;font-size:.8rem;padding:.3rem 0;border-bottom:1px dashed #C3DCD1}
 .scan-line:last-child{border:none}
-.scan-line .n{flex:1;font-weight:700;color:var(--t1)}
-.scan-line .c{font-size:.7rem;color:var(--t2);font-family:monospace;direction:ltr}
-.sq{width:30px;height:30px;border-radius:8px;background:var(--card);border:1px solid var(--b2);font-weight:700;color:var(--t1)}
+.scan-line .n{flex:1;font-weight:700;color:var(--t1,#2A2118)}
+.scan-line .c{font-size:.7rem;color:var(--t2,#6B6153);font-family:monospace;direction:ltr}
+.sq{width:30px;height:30px;border-radius:8px;background:var(--card,#fff);border:1px solid var(--b2,#D6C9B4);font-weight:700;color:var(--t1,#2A2118)}
 .code-tag{font-size:.62rem;color:var(--t2);font-family:monospace;direction:ltr;letter-spacing:.5px}
 @media print{#fab-scan,#scan-ov,.bnav,.topbar{display:none!important}}
 </style>
@@ -417,7 +419,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <button id="scan-close" onclick="closeScan()">✕</button>
   </div>
   <div id="scan-msg">وجّه الكاميرا على كود المنتج</div>
-  <div id="scan-list"></div>
+  <div id="scan-list"><div id="scan-lines-ov"></div></div>
   <div class="scan-in">
     <input id="scan-manual" placeholder="أو اكتب الكود: L01" dir="ltr" onkeydown="if(event.key==='Enter')manualCode()">
     <button onclick="manualCode()">إضافة</button>
@@ -1003,23 +1005,21 @@ let saleCart={};
 function addScanLine(p){ saleCart[p.id]=(saleCart[p.id]||0)+1; renderScanLines() }
 function scanCartItems(){ return Object.keys(saleCart).map(id=>({p:allP().find(x=>String(x.id)===String(id)),q:saleCart[id]})).filter(x=>x.p) }
 function scanTotal(){ return scanCartItems().reduce((a,x)=>a+x.p.price*x.q,0) }
-function renderScanLines(){
-  const box=el('scan-lines'); if(!box) return;
+function scanLinesHTML(){
   const items=scanCartItems();
-  if(!items.length){ box.innerHTML=''; return }
-  box.innerHTML = `<div class="scan-lines"><div class="ctitle" style="margin-bottom:.4rem">📷 القطع الممسوحة (${items.reduce((a,x)=>a+x.q,0)})</div>` +
+  if(!items.length) return '';
+  return `<div class="scan-lines"><div class="ctitle" style="margin-bottom:.4rem">📷 القطع الممسوحة (${items.reduce((a,x)=>a+x.q,0)})</div>` +
     items.map(x=>`<div class="scan-line"><span class="n">${x.p.emoji} ${x.p.name}</span><span class="c">${codeOf(x.p)}</span>
       <button class="sq" onclick="scanStep('${x.p.id}',-1)">−</button><b>${x.q}</b><button class="sq" onclick="scanStep('${x.p.id}',1)">+</button>
       <span style="font-weight:700;color:var(--primary)">${fmt(x.p.price*x.q)}</span></div>`).join('') +
     `<div style="display:flex;justify-content:space-between;padding-top:.5rem;font-weight:700"><span>الإجمالي</span><span style="color:var(--primary)">${fmt(scanTotal())} ج</span></div></div>`;
-  const tb=el('stotv'); if(tb){ tb.parentElement.style.display='block'; tb.textContent='الإجمالي: '+fmt(scanTotal())+' جنيه' }
-  const ovl=el('scan-list');
-  if(ovl && el('scan-ov').style.display==='flex'){
-    ovl.innerHTML = items.length
-      ? items.map(x=>`<div class="sline"><span>${x.p.emoji}</span><span class="g">${x.p.name} <span class="c" style="color:#9fd">${codeOf(x.p)}</span></span><b>× ${x.q}</b><b style="color:#7fe0b0">${fmt(x.p.price*x.q)}</b></div>`).join('')
-        + `<div class="sline" style="background:rgba(255,255,255,.14)"><span class="g"><b>الإجمالي</b></span><b>${fmt(scanTotal())} ج</b></div>`
-      : '<div style="color:rgba(255,255,255,.6);font-size:.8rem;text-align:center;padding:.6rem">لسه مفيش أصناف — امسح كود</div>';
-  }
+}
+function renderScanLines(){
+  const boxes=[el('scan-lines'),el('scan-lines-ov')].filter(Boolean);
+  if(!boxes.length) throw new Error('renderScanLines: no container found (#scan-lines or #scan-lines-ov)');
+  const items=scanCartItems(), html=scanLinesHTML();
+  boxes.forEach(b=>{ b.innerHTML = html || (b.id==='scan-lines-ov' ? '<div class="sline" style="justify-content:center;color:var(--t2)">لسه مفيش أصناف — امسح كود أو اكتبه تحت</div>' : '') });
+  const tb=el('stotv'); if(tb && items.length){ tb.parentElement.style.display='block'; tb.textContent='الإجمالي: '+fmt(scanTotal())+' جنيه' }
 }
 function scanStep(id,d){
   const k=String(id); saleCart[k]=(saleCart[k]||0)+d;
