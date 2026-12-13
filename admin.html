@@ -7,6 +7,13 @@
 <meta name="referrer" content="no-referrer">
 <title>إنوثه — لوحة الإدارة</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#FAF6EF">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="أنوثه">
+<script src="qr.js" defer></script>
+<script src="qrg.js" defer></script>
 
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -224,6 +231,28 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .sync-bar.err{background:var(--red-t);border-color:#F0C6C0;color:var(--red)}
 .sync-bar.warn{background:var(--amber-t);border-color:#EFD9B0;color:var(--amber)}
 @media (max-width:430px){.tdate{display:none}.tright{gap:.5rem}.topbar{padding:.65rem .8rem}}
+#fab-scan{position:fixed;bottom:calc(5.2rem + env(safe-area-inset-bottom));left:1rem;width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;font-size:1.45rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(14,95,74,.35);z-index:160;border:2px solid #fff}
+#fab-scan:active{transform:scale(.94)}
+#scan-ov{display:none;position:fixed;inset:0;background:#0A1410;z-index:2000;flex-direction:column;align-items:center;justify-content:flex-start;padding:1rem;gap:.7rem}
+#scan-ov .sv{width:100%;max-width:520px;border-radius:16px;overflow:hidden;background:#000;position:relative;aspect-ratio:4/3}
+#scan-video{width:100%;height:100%;object-fit:cover}
+#scan-ov .frame{position:absolute;inset:14%;border:3px solid var(--coral);border-radius:14px;pointer-events:none}
+#scan-msg{color:#fff;font-size:.85rem;text-align:center;min-height:2.4em;line-height:1.5}
+#scan-list{width:100%;max-width:520px;overflow:auto;flex:1}
+.sline{display:flex;align-items:center;gap:.5rem;background:rgba(255,255,255,.07);color:#fff;border-radius:10px;padding:.55rem .7rem;margin-bottom:.4rem;font-size:.8rem}
+.sline .g{flex:1}
+.scan-in{display:flex;gap:.5rem;width:100%;max-width:520px}
+.scan-in input{flex:1;padding:.7rem .8rem;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:.9rem;text-align:center;letter-spacing:1px}
+.scan-in button{padding:.7rem 1rem;border-radius:10px;background:var(--coral);color:#3A1812;font-weight:700;font-size:.85rem}
+#scan-close{position:absolute;top:.6rem;left:.6rem;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:1.1rem;z-index:5}
+.scan-lines{background:var(--primary-t);border:1px solid #BFDCCE;border-radius:var(--r2);padding:.6rem;margin-bottom:.8rem}
+.scan-line{display:flex;align-items:center;gap:.45rem;font-size:.8rem;padding:.3rem 0;border-bottom:1px dashed #C3DCD1}
+.scan-line:last-child{border:none}
+.scan-line .n{flex:1;font-weight:700;color:var(--t1)}
+.scan-line .c{font-size:.7rem;color:var(--t2);font-family:monospace;direction:ltr}
+.sq{width:30px;height:30px;border-radius:8px;background:var(--card);border:1px solid var(--b2);font-weight:700;color:var(--t1)}
+.code-tag{font-size:.62rem;color:var(--t2);font-family:monospace;direction:ltr;letter-spacing:.5px}
+@media print{#fab-scan,#scan-ov,.bnav,.topbar{display:none!important}}
 </style>
 </head>
 <body>
@@ -346,6 +375,21 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
       <div class="fg"><label class="fl">كلمة السر الجديدة (٨ حروف على الأقل)</label><input class="fi" type="password" id="pn" autocomplete="new-password"></div>
       <button class="btn btn-out" onclick="chgPass()">🔑 تغيير</button>
     </div>
+    <div class="card" style="margin-top:.7rem">
+      <div class="ctitle">💾 نسخة احتياطية</div>
+      <div class="ps" style="margin-bottom:.6rem">نزّل كل حاجة — مبيعات، مخزون، حسابات، طلبات — في ملف واحد يفتح على Excel.</div>
+      <button class="btn btn-gold" onclick="backupCSV()">⬇️ تحميل نسخة احتياطية</button>
+    </div>
+    <div class="card" style="margin-top:.7rem">
+      <div class="ctitle">🏷️ ملصقات الأكواد</div>
+      <div class="ps" style="margin-bottom:.6rem">اطبع ملصقات QR للأصناف والصقها على الهدوم — كل صنف بكوده وسعره.</div>
+      <button class="btn btn-out" onclick="printLabels()">🖨️ طباعة الملصقات</button>
+    </div>
+    <div class="card" style="margin-top:.7rem">
+      <div class="ctitle">📲 تثبيت التطبيق</div>
+      <div class="ps" style="margin-bottom:.6rem">ثبّت اللوحة على الشاشة الرئيسية — تفتح زي أي تطبيق وتشتغل بدون إنترنت.</div>
+      <button class="btn btn-out" id="install-btn2" onclick="installApp()">📲 تثبيت على الشاشة</button>
+    </div>
   </div>
 
   <div class="bnav">
@@ -364,6 +408,23 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 <div id="np" onclick="if(event.target===this)toggleNotif()">
   <div class="nbox"><div class="ntitle">🔔 التنبيهات <button onclick="toggleNotif()" style="color:var(--t2);font-size:1.1rem">✕</button></div><div id="nlist"></div></div>
 </div>
+<button id="fab-scan" onclick="openScan()" aria-label="مسح كود QR">📷</button>
+
+<div id="scan-ov">
+  <div class="sv">
+    <video id="scan-video" playsinline muted></video>
+    <div class="frame"></div>
+    <button id="scan-close" onclick="closeScan()">✕</button>
+  </div>
+  <div id="scan-msg">وجّه الكاميرا على كود المنتج</div>
+  <div id="scan-list"></div>
+  <div class="scan-in">
+    <input id="scan-manual" placeholder="أو اكتب الكود: L01" dir="ltr" onkeydown="if(event.key==='Enter')manualCode()">
+    <button onclick="manualCode()">إضافة</button>
+  </div>
+  <canvas id="scan-canvas" style="display:none"></canvas>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -465,24 +526,24 @@ let DATA = { stock:{}, sales:[], txns:[], creds:[], obligs:[], orders:[], custom
 
 // Default products
 const PRODS_LADIES=[
-  {id:'p1',name:'فستان سهرة كلاسيك',cat:'فساتين',price:850,emoji:'👗'},
-  {id:'p2',name:'بلوزة كاجوال مطبوعة',cat:'بلوزات',price:320,emoji:'👚'},
-  {id:'p3',name:'فستان ماكسي صيفي',cat:'فساتين',price:680,emoji:'🌸'},
-  {id:'p4',name:'بنطلون جينز مودرن',cat:'بناطيل',price:480,emoji:'👖'},
-  {id:'p5',name:'تيشيرت أوفر سايز',cat:'بلوزات',price:250,emoji:'👕'},
-  {id:'p6',name:'فستان بنات مزركش',cat:'بنات',price:350,emoji:'🎀'},
-  {id:'p7',name:'تنورة بلييه ميدي',cat:'بناطيل',price:420,emoji:'💃'},
-  {id:'p8',name:'طقم رياضي سبور',cat:'سبور',price:590,emoji:'🏃'},
+  {id:'p1',code:'L01',name:'فستان سهرة كلاسيك',cat:'فساتين',price:850,emoji:'👗'},
+  {id:'p2',code:'L02',name:'بلوزة كاجوال مطبوعة',cat:'بلوزات',price:320,emoji:'👚'},
+  {id:'p3',code:'L03',name:'فستان ماكسي صيفي',cat:'فساتين',price:680,emoji:'🌸'},
+  {id:'p4',code:'L04',name:'بنطلون جينز مودرن',cat:'بناطيل',price:480,emoji:'👖'},
+  {id:'p5',code:'L05',name:'تيشيرت أوفر سايز',cat:'بلوزات',price:250,emoji:'👕'},
+  {id:'p6',code:'L06',name:'فستان بنات مزركش',cat:'بنات',price:350,emoji:'🎀'},
+  {id:'p7',code:'L07',name:'تنورة بلييه ميدي',cat:'بناطيل',price:420,emoji:'💃'},
+  {id:'p8',code:'L08',name:'طقم رياضي سبور',cat:'سبور',price:590,emoji:'🏃'},
 ];
 const PRODS_ABAYA=[
-  {id:'a1',name:'عباية خليجية فاخرة',cat:'عبايات كلاسيك',price:1200,emoji:'🖤'},
-  {id:'a2',name:'عباية كيمونو مطرزة',cat:'عبايات مطرزة',price:1800,emoji:'✨'},
-  {id:'a3',name:'عباية كاجوال يومية',cat:'عبايات كاجوال',price:680,emoji:'👘'},
-  {id:'a4',name:'عباية ساتان ملكي',cat:'عبايات كلاسيك',price:2400,emoji:'💜'},
-  {id:'a5',name:'سيت عباية وطرحة',cat:'سيت كامل',price:950,emoji:'🧕'},
-  {id:'a6',name:'عباية بيضاء تفصيل',cat:'عبايات كيمونو',price:1100,emoji:'🤍'},
-  {id:'a7',name:'خمار جيرسي مطاط',cat:'خمار وطرحة',price:180,emoji:'🕊️'},
-  {id:'a8',name:'عباية رمضان الملكية',cat:'عبايات مطرزة',price:2100,emoji:'🌙'},
+  {id:'a1',code:'A01',name:'عباية خليجية فاخرة',cat:'عبايات كلاسيك',price:1200,emoji:'🖤'},
+  {id:'a2',code:'A02',name:'عباية كيمونو مطرزة',cat:'عبايات مطرزة',price:1800,emoji:'✨'},
+  {id:'a3',code:'A03',name:'عباية كاجوال يومية',cat:'عبايات كاجوال',price:680,emoji:'👘'},
+  {id:'a4',code:'A04',name:'عباية ساتان ملكي',cat:'عبايات كلاسيك',price:2400,emoji:'💜'},
+  {id:'a5',code:'A05',name:'سيت عباية وطرحة',cat:'سيت كامل',price:950,emoji:'🧕'},
+  {id:'a6',code:'A06',name:'عباية بيضاء تفصيل',cat:'عبايات كيمونو',price:1100,emoji:'🤍'},
+  {id:'a7',code:'A07',name:'خمار جيرسي مطاط',cat:'خمار وطرحة',price:180,emoji:'🕊️'},
+  {id:'a8',code:'A08',name:'عباية رمضان الملكية',cat:'عبايات مطرزة',price:2100,emoji:'🌙'},
 ];
 const DEF_PRODS = () => CUR==='ladies' ? PRODS_LADIES : PRODS_ABAYA;
 const allP = () => [...DEF_PRODS(), ...(DATA.custom||[])];
@@ -636,7 +697,7 @@ function renderDash(){
   el('d-orders').innerHTML=!pend.length?`<div class="al alg"><div class="aic">✅</div><div class="atx"><strong>لا توجد طلبات معلقة</strong></div></div>`
     :pend.map(o=>`<div class="oc"><div class="och"><div class="oid">#${String(o.id||'').slice(-4)}</div><div class="spill sp">⏳ معلق</div></div><div class="ometa">👤 ${o.name} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${o.phone}</span><br>${o.dateStr} | 💰 ${fmt(o.total)} ج</div><div style="display:flex;gap:.42rem"><button class="btn btn-green btn-sm" onclick="updOrd('${o._key}','confirmed')">✅ تأكيد</button><button class="btn btn-red btn-sm" onclick="updOrd('${o._key}','cancelled')">❌ إلغاء</button></div></div>`).join('');
   const low=prods.filter(p=>(stock[p.id]||0)<=20).sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).slice(0,3);
-  el('d-low').innerHTML=!low.length?'':low.map(p=>{const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${p.emoji}</div><div class="sin"><div class="snm">${p.name}</div><div class="smt">${p.cat} · ${fmt(p.price)} ج</div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div></div></div></div>`}).join('');
+  el('d-low').innerHTML=!low.length?'':low.map(p=>{const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${p.emoji}</div><div class="sin"><div class="snm">${p.name}</div><div class="smt">${p.cat} · ${fmt(p.price)} ج · <span class="code-tag">${codeOf(p)}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div></div></div></div>`}).join('');
   checkNotifs();
 }
 
@@ -670,11 +731,13 @@ function renderSales(){
     <div class="prevbox" id="stot"><span id="stotv"></span></div>
     <div class="fg" id="scgrp" style="display:none"><label class="fl">👤 اسم العميل *</label><input class="fi" id="sc" placeholder="اسم العميل"></div>
     <div class="fg"><label class="fl">📋 ملاحظات</label><input class="fi" id="sn2" placeholder="لون، مقاس..."></div>
-    <button class="btn btn-gold" onclick="recordSale()">✅ تأكيد البيع</button></div>`;
+    <div id="scan-lines"></div>
+    <button class="btn btn-out" style="margin-bottom:.5rem" onclick="openScan('sale')">📷 مسح كود وإضافة للسلة</button>
+    <button class="btn btn-gold" onclick="confirmSale()">✅ تأكيد البيع</button></div>`;
   } else {
     html=`${pbar}${!f.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد مبيعات</h3></div>`:f.slice().reverse().map((s,i)=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${s.desc}</div><div class="tm">${s.dateStr}${s.client?' · '+s.client:''}</div></div><div style="display:flex;align-items:center;gap:.33rem"><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div><button class="ibtn dbtn" onclick="delSale('${s._key}')">🗑️</button></div></div>`).join('')}`;
   }
-  el('sbody').innerHTML=html;
+  el('sbody').innerHTML=html; if(sTab===1) renderScanLines();
 }
 function setSType(t){sType=t;['cash','cred','ret'].forEach(x=>{const b=el('st-'+x);if(!b)return;const cm={cash:'tcash',cred:'tcred',ret:'tret'};const mm={cash:'cash',cred:'credit',ret:'return'};b.className=`to2 ${cm[x]}${mm[x]===t?' sel':''}`});const cg=el('scgrp');if(cg)cg.style.display=t==='credit'?'block':'none'}
 function autoFillS(){const id=el('sp')?.value;if(!id)return;const p=allP().find(x=>x.id==id);if(!p)return;el('sd').value=p.name;el('spr').value=p.price;updTotal()}
@@ -706,20 +769,23 @@ async function delSale(key){if(!key||!confirm('حذف؟'))return;await db.ref(`$
 // ══════════════════════════════════════════
 //  STOCK
 // ══════════════════════════════════════════
-let iTab=0,sFilter='all';
+let iTab=0,sFilter='all',stockQ='',stockLimit=40;
 function setITab(i){iTab=i;document.querySelectorAll('#ittabs .tab').forEach((b,j)=>b.classList.toggle('on',i===j));renderStock()}
 function renderStock(){
   const stock=DATA.stock||{},prods=allP();
   let html='';
   if(iTab===0){
     const cats=['all',...new Set(prods.map(p=>p.cat))];
-    const filtered=sFilter==='all'?prods:prods.filter(p=>p.cat===sFilter);
+    const q=stockQ.trim();
+    let filtered=sFilter==='all'?prods:prods.filter(p=>p.cat===sFilter);
+    if(q) filtered=filtered.filter(p=>p.name.includes(q)||p.cat.includes(q)||normCode(codeOf(p)).includes(normCode(q)));
     const out=prods.filter(p=>(stock[p.id]||0)<=0).length;
     const val=prods.reduce((a,p)=>a+(stock[p.id]||0)*p.price,0);
     html=`<div class="al alg" style="margin-bottom:.8rem"><div class="aic">🔗</div><div class="atx"><strong>مرتبط بـ Firebase — التغييرات تظهر على الموقع فوراً</strong><small>عدّل الكميات وسيتحدث موقع العملاء في الحال</small></div></div>
     <div class="kgrid"><div class="kpi kg"><div class="kico">📦</div><div class="kval">${prods.length}</div><div class="klbl">إجمالي المنتجات</div></div><div class="kpi kg2"><div class="kico">✅</div><div class="kval">${prods.filter(p=>(stock[p.id]||0)>20).length}</div><div class="klbl">متوفر</div></div><div class="kpi kg5"><div class="kico">🚨</div><div class="kval">${out}</div><div class="klbl">نفذ</div></div><div class="kpi kg6"><div class="kico">💎</div><div class="kval">${fmt(val)}</div><div class="klbl">قيمة المخزون (ج)</div></div></div>
-    <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" onclick="sFilter='${c}';renderStock()">${c==='all'?'🔍 الكل':c}</button>`).join('')}</div>
-    ${filtered.sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).map(p=>stockCard(p,stock)).join('')}`;
+    <input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${stockQ.replace(/"/g,'&quot;')}" oninput="stockSearch(this.value)" style="margin-bottom:.6rem">
+    <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" onclick="sFilter='${c}';stockLimit=40;renderStock()">${c==='all'?'🔍 الكل':c}</button>`).join('')}</div>
+    ${filtered.sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).slice(0,stockLimit).map(p=>stockCard(p,stock)).join('')}${filtered.length>stockLimit?`<button class="btn btn-out" style="margin-top:.4rem" onclick="stockMore()">عرض المزيد (${filtered.length-stockLimit} باقي)</button>`:''}`;
   } else if(iTab===1){
     const cats=CUR==='ladies'?['فساتين','بلوزات','بناطيل','سبور','بنات','إكسسوار']:['عبايات كلاسيك','عبايات مطرزة','عبايات كاجوال','عبايات كيمونو','خمار وطرحة','سيت كامل'];
     html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">إضافة منتج جديد</div>
@@ -734,7 +800,9 @@ function renderStock(){
   }
   el('ibody').innerHTML=html;
 }
-function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${p.emoji}</div><div class="sin"><div class="snm">${p.name}</div><div class="smt">${p.cat} · ${fmt(p.price)} ج</div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" onclick="adjS('${p.id}',-1)">−</button><input class="qf" type="number" id="qf${p.id}" value="1" min="1"><button class="qa" onclick="adjS('${p.id}',+1)">+</button></div><button class="setq" onclick="setQ('${p.id}')">تحديد رقم</button></div></div>`}
+function stockMore(){stockLimit+=40;renderStock()}
+function stockSearch(v){stockQ=v;stockLimit=40;renderStock();const i=el('stk-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${p.emoji}</div><div class="sin"><div class="snm">${p.name}</div><div class="smt">${p.cat} · ${fmt(p.price)} ج · <span class="code-tag">${codeOf(p)}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" onclick="adjS('${p.id}',-1)">−</button><input class="qf" type="number" id="qf${p.id}" value="1" min="1"><button class="qa" onclick="adjS('${p.id}',+1)">+</button></div><button class="setq" onclick="setQ('${p.id}')">تحديد رقم</button></div></div>`}
 async function adjS(id,dir){
   const n=parseInt(el('qf'+id)?.value)||1;
   const curQ=(await rget(`stock/${id}`))||0;
@@ -753,7 +821,10 @@ function pickEm(e,btn){document.querySelectorAll('.ep').forEach(b=>b.classList.r
 async function addProd(){
   const name=el('nn')?.value.trim(),price=parseFloat(el('npr')?.value),qty=parseInt(el('nq')?.value)||0;
   if(!name){toast('أدخل اسم المنتج','r');return}if(!price||price<=0){toast('أدخل سعر صحيح','r');return}
-  const prod={id:'c'+ts(),name,price,alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗'};
+  const used=(DATA.custom||[]).map(p=>p.code).filter(Boolean);
+  let n=used.length+1, code;
+  do{ code='C'+String(n).padStart(3,'0'); n++ }while(used.includes(code));
+  const prod={id:'c'+ts(),code,name,price,alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗'};
   await rpush('custom',prod);
   await rset(`stock/${prod.id}`,qty);
   toast(`✅ "${name}" أُضيف للموقع فوراً`,'g');iTab=0;renderStock();
@@ -840,6 +911,227 @@ function attachListeners(){
   listen('orders','orders',v=>fixKeys(v));
   listen('custom','custom',v=>fixKeys(v));
   DEF_PRODS().forEach(async p=>{const s=await rget(`stock/${p.id}`);if(s===null)rset(`stock/${p.id}`,100)});
+}
+
+/* ══════════════════════════════════════════
+   QR CODES · SCANNER · PWA · BACKUP
+   ══════════════════════════════════════════ */
+const normCode = s => String(s||'').trim().toUpperCase().replace(/\s+/g,'');
+const codeOf = p => p.code || ('X'+String(p.id).replace(/\D/g,''));
+const findByCode = c => { const k=normCode(c); return allP().find(p=>normCode(p.code)===k) || allP().find(p=>String(p.id)===k) || null };
+
+/* ── install ── */
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferredPrompt=e;
+  ['install-btn','install-btn2'].forEach(id=>{const b=el(id); if(b) b.textContent='📲 تثبيت التطبيق (متاح)'}); });
+async function installApp(){
+  if(!deferredPrompt){ toast('من قائمة المتصفح ⋮ اختار «تثبيت التطبيق»',''); return }
+  deferredPrompt.prompt();
+  try{ const r=await deferredPrompt.userChoice; toast(r.outcome==='accepted'?'✅ تم التثبيت':'تم الإلغاء', r.outcome==='accepted'?'g':'') }catch(e){}
+  deferredPrompt=null;
+}
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+
+/* ── scanner ── */
+let scanStream=null, scanRAF=null, scanMode='sale', scanLast='', scanLastAt=0;
+const SCAN={bd:null,canvas:null};
+try{ if('BarcodeDetector' in window){ SCAN.bd=new BarcodeDetector({formats:['qr_code']}) } }catch(e){ SCAN.bd=null }
+function scanModeNow(){
+  if(el('pg-stock').classList.contains('active')) return 'stock';
+  if(el('pg-sales').classList.contains('active')) return 'sale';
+  return 'lookup';
+}
+async function openScan(mode){
+  scanMode = mode || scanModeNow();
+  el('scan-ov').style.display='flex';
+  el('scan-msg').textContent = scanMode==='stock' ? 'امسح كود الصنف لتعديل الكمية' : scanMode==='sale' ? 'امسح الأكواد — كل مسحة بتزود القطعة' : 'امسح كود الصنف';
+  el('scan-manual').value='';
+  renderScanList();
+  if(!SCAN.bd && !window.jsQR){ el('scan-msg').textContent='قارئ الكود مش محمّل — اكتب الكود تحت'; return }
+  try{
+    scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+    const v=el('scan-video'); v.srcObject=scanStream; await v.play();
+    scanLoop();
+  }catch(e){ el('scan-msg').textContent='الكاميرا مش متاحة — اكتب الكود تحت'; }
+}
+function closeScan(){
+  if(scanRAF) cancelAnimationFrame(scanRAF);
+  scanRAF=null;
+  if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream=null }
+  el('scan-ov').style.display='none';
+}
+function scanLoop(){
+  const v=el('scan-video'), cv=el('scan-canvas');
+  const tick=()=>{
+    if(!scanStream) return;
+    if(v.readyState===4 && v.videoWidth){
+      const w=Math.min(640, v.videoWidth), h=Math.round(v.videoHeight*w/v.videoWidth);
+      cv.width=w; cv.height=h;
+      const ctx=cv.getContext('2d',{willReadFrequently:true});
+      ctx.drawImage(v,0,0,w,h);
+      if(SCAN.bd){
+        SCAN.bd.detect(cv).then(codes=>{ if(codes && codes.length && codes[0].rawValue) onCode(codes[0].rawValue) }).catch(()=>{});
+      } else if(window.jsQR){
+        try{
+          const img=ctx.getImageData(0,0,w,h);
+          const r=jsQR(img.data,w,h,{inversionAttempts:'dontInvert'});
+          if(r && r.data) onCode(r.data);
+        }catch(e){}
+      }
+    }
+    scanRAF=requestAnimationFrame(tick);
+  };
+  scanRAF=requestAnimationFrame(tick);
+}
+function manualCode(){ const v=el('scan-manual').value; if(v){ onCode(v); el('scan-manual').value='' } }
+function onCode(raw){
+  const c=normCode(raw), now=Date.now();
+  if(c===scanLast && now-scanLastAt<1500) return;
+  const p=findByCode(raw);
+  if(!p){ scanLast=c; scanLastAt=now; el('scan-msg').textContent='مفيش صنف بالكود: '+raw; return }
+  scanLast=c; scanLastAt=now;
+  if(navigator.vibrate) navigator.vibrate(35);
+  if(scanMode==='sale'){ addScanLine(p); el('scan-msg').textContent='✅ '+p.name+' — في السلة'; }
+  else if(scanMode==='stock'){ closeScan(); openStockQuick(p); }
+  else { closeScan(); toast(p.emoji+' '+p.name+' — '+fmt(p.price)+' ج','g'); }
+}
+
+/* ── sale lines (scan → cart) ── */
+let saleCart={};
+function addScanLine(p){ saleCart[p.id]=(saleCart[p.id]||0)+1; renderScanLines() }
+function scanCartItems(){ return Object.keys(saleCart).map(id=>({p:allP().find(x=>String(x.id)===String(id)),q:saleCart[id]})).filter(x=>x.p) }
+function scanTotal(){ return scanCartItems().reduce((a,x)=>a+x.p.price*x.q,0) }
+function renderScanLines(){
+  const box=el('scan-lines'); if(!box) return;
+  const items=scanCartItems();
+  if(!items.length){ box.innerHTML=''; return }
+  box.innerHTML = `<div class="scan-lines"><div class="ctitle" style="margin-bottom:.4rem">📷 القطع الممسوحة (${items.reduce((a,x)=>a+x.q,0)})</div>` +
+    items.map(x=>`<div class="scan-line"><span class="n">${x.p.emoji} ${x.p.name}</span><span class="c">${codeOf(x.p)}</span>
+      <button class="sq" onclick="scanStep('${x.p.id}',-1)">−</button><b>${x.q}</b><button class="sq" onclick="scanStep('${x.p.id}',1)">+</button>
+      <span style="font-weight:700;color:var(--primary)">${fmt(x.p.price*x.q)}</span></div>`).join('') +
+    `<div style="display:flex;justify-content:space-between;padding-top:.5rem;font-weight:700"><span>الإجمالي</span><span style="color:var(--primary)">${fmt(scanTotal())} ج</span></div></div>`;
+  const tb=el('stotv'); if(tb){ tb.parentElement.style.display='block'; tb.textContent='الإجمالي: '+fmt(scanTotal())+' جنيه' }
+}
+function scanStep(id,d){
+  const k=String(id); saleCart[k]=(saleCart[k]||0)+d;
+  if(saleCart[k]<=0) delete saleCart[k];
+  renderScanLines();
+}
+function clearScanCart(){ saleCart={}; renderScanLines() }
+async function confirmSale(){
+  if(scanCartItems().length) return recordSaleMulti();
+  return recordSale();
+}
+async function recordSaleMulti(){
+  const items=scanCartItems();
+  const client=el('sc')?.value.trim()||'', note=el('sn2')?.value.trim()||'', type=sType;
+  if(!items.length){ toast('امسح صنف الأول','r'); return }
+  if(type==='credit' && !client){ toast('أدخل اسم العميل','r'); return }
+  const total=scanTotal();
+  for(const x of items){
+    await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type,client,note:note||('QR '+codeOf(x.p)),prodId:x.p.id});
+    const curQ=(await rget(`stock/${x.p.id}`))||0;
+    const newQ = type!=='return' ? Math.max(0,curQ-x.q) : curQ+x.q;
+    await rset(`stock/${x.p.id}`, newQ);
+  }
+  if(type==='credit' && client){
+    const creds=DATA.creds||[]; const ex=creds.find(c=>c.name===client);
+    if(ex&&ex._key) await db.ref(`${CUR}/creds/${ex._key}`).update({amount:ex.amount+total,lastDate:dStr()});
+    else await rpush('creds',{name:client,amount:total,paid:0,date:dStr(),lastDate:dStr()});
+  }
+  clearScanCart();
+  toast(`✅ تم — ${fmt(total)} ج (${items.length} صنف)`,'g');
+  sTab=0; renderSales();
+}
+
+/* ── stock quick panel after a scan ── */
+function openStockQuick(p){
+  const cur=(DATA.stock||{})[p.id]||0;
+  const box=document.createElement('div');
+  box.id='quick-ov';
+  box.style.cssText='position:fixed;inset:0;background:rgba(27,38,34,.45);z-index:1800;display:flex;align-items:flex-end';
+  box.innerHTML=`<div style="background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:1.1rem;padding-bottom:calc(1.1rem + env(safe-area-inset-bottom))">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem"><b style="font-size:1rem">${p.emoji} ${p.name}</b><span class="code-tag">${codeOf(p)}</span></div>
+    <div style="font-size:.78rem;color:var(--t2);margin-bottom:.9rem">${p.cat} · ${fmt(p.price)} ج</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;background:var(--primary-t);border-radius:12px;padding:.8rem 1rem;margin-bottom:.9rem">
+      <span style="font-size:.85rem;color:var(--t2)">الكمية الحالية</span><b id="quick-q" style="font-size:1.5rem;color:var(--primary)">${cur}</b></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem">
+      <button class="btn btn-green" onclick="quickAdj('${p.id}',-1)">− ١</button>
+      <button class="btn btn-gold" onclick="quickAdj('${p.id}',1)">+ ١</button>
+      <button class="btn btn-out" onclick="quickSet('${p.id}')">تحديد رقم</button>
+    </div>
+    <button class="btn btn-out" style="margin-top:.5rem" onclick="document.getElementById('quick-ov').remove()">إغلاق</button>
+  </div>`;
+  box.addEventListener('click',e=>{ if(e.target===box) box.remove() });
+  document.body.appendChild(box);
+}
+async function quickAdj(id,d){
+  const cur=(await rget(`stock/${id}`))||0;
+  const nq=Math.max(0,cur+d);
+  await rset(`stock/${id}`,nq);
+  const q=el('quick-q'); if(q) q.textContent=nq;
+  toast(d>0?`📥 +1 — المخزون: ${nq}`:`📤 -1 — المخزون: ${nq}`, nq<=0?'r':'g');
+}
+async function quickSet(id){
+  const v=parseInt(prompt('الكمية الجديدة بالظبط:')); if(isNaN(v)||v<0){ toast('رقم غير صحيح','r'); return }
+  await rset(`stock/${id}`,v);
+  const q=el('quick-q'); if(q) q.textContent=v;
+  toast(`✅ ${v} قطعة`,'g');
+}
+
+/* ── printable QR labels ── */
+function printLabels(){
+  if(typeof qrcode!=='function'){ toast('مولّد الأكواد مش محمّل','r'); return }
+  const prods=allP();
+  const cells=prods.map(p=>{
+    const q=qrcode(0,'M'); q.addData(codeOf(p)); q.make();
+    return `<div class="lbl">${q.createSvgTag({cellSize:4,margin:0})}<div class="nm">${p.name}</div><div class="pr">${fmt(p.price)} ج</div><div class="cd">${codeOf(p)}</div></div>`;
+  }).join('');
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>ملصقات أنوثه</title>
+<style>
+@page{size:A4;margin:8mm}
+body{font-family:'Cairo',sans-serif;margin:0;color:#111}
+h1{font-size:12pt;margin:0 0 4mm}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}
+.lbl{border:1px dashed #bbb;border-radius:3mm;padding:2mm;text-align:center;break-inside:avoid}
+.lbl svg{width:100%;height:auto}
+.nm{font-size:8pt;font-weight:700;margin-top:1mm}
+.pr{font-size:8pt;color:#0E5F4A;font-weight:700}
+.cd{font-size:7pt;letter-spacing:1px;color:#555;font-family:monospace}
+</style></head><body><h1>أنوثه — ملصقات الأكواد (${prods.length} صنف)</h1><div class="grid">${cells}</div>
+<script>window.onload=function(){setTimeout(function(){window.print()},500)}<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ── CSV backup ── */
+function backupCSV(){
+  const B = CUR==='ladies' ? 'سيدات' : 'عبايات';
+  const q = v => '"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const rows=[];
+  const push=(...c)=>rows.push(c.map(q).join(','));
+  const sec=t=>{ rows.push(''); push('### '+t) };
+  push('نسخة احتياطية — أنوثه','القسم: '+B,'التاريخ: '+dStr());
+  sec('المبيعات'); push('التاريخ','الوصف','النوع','الكمية','السعر','الإجمالي','العميل','ملاحظات');
+  (DATA.sales||[]).forEach(s=>push(s.dateStr,s.desc,s.type==='cash'?'نقدي':s.type==='credit'?'آجل':'مرتجع',s.qty,s.price,s.amount,s.client||'',s.note||''));
+  sec('المخزون'); push('الكود','الصنف','الفئة','السعر','الكمية المتاحة');
+  allP().forEach(p=>push(codeOf(p),p.name,p.cat,p.price,(DATA.stock||{})[p.id]||0));
+  sec('الحسابات — قيود'); push('التاريخ','الوصف','النوع','المبلغ');
+  (DATA.txns||[]).forEach(t=>push(t.dateStr,t.desc,t.type==='income'?'دخل':'مصروف',t.amount));
+  sec('الحسابات — الآجل'); push('العميل','الإجمالي','المدفوع','المتبقي','آخر تحديث');
+  (DATA.creds||[]).forEach(c=>push(c.name,c.amount,c.paid||0,c.amount-(c.paid||0),c.lastDate||''));
+  sec('الحسابات — الالتزامات'); push('البند','الإجمالي','المتبقي','منتهي');
+  (DATA.obligs||[]).forEach(o=>push(o.name,o.total,o.remaining,o.done?'نعم':'لا'));
+  sec('الطلبات'); push('رقم الطلب','العميل','الهاتف','العنوان','التاريخ','الأصناف','الإجمالي','الدفع','الحالة');
+  (DATA.orders||[]).forEach(o=>push(o.id,o.name,o.phone,o.address||'',o.dateStr,(o.items||[]).map(i=>i.name+' × '+i.qty).join(' | '),o.total,o.pay==='cash'?'عند الاستلام':'إلكتروني',o.status));
+  const csv='\ufeff'+rows.join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='anotha-'+B+'-'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('⬇️ نزلت النسخة الاحتياطية','g');
 }
 </script>
 </body>
