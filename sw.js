@@ -1,6 +1,6 @@
 /* أنوثه — service worker
    نسخة الكاش: زوّد الرقم ده مع أي تعديل على الملفات الأساسية */
-const CACHE = 'anotha-v6';
+const CACHE = 'anotha-v7';
 const SHELL = ['./admin.html', './qrg.js', './roles.js', './app.webmanifest', './icon-app.svg'];
 
 self.addEventListener('install', e => {
@@ -36,13 +36,13 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // نفس الموقع: كاش أولاً
+  // نفس الموقع: شبكة أولاً دايماً (علشان أي تحديث يوصل) وكاش لو النت قطع
   if (url.origin === location.origin) {
     e.respondWith(
-      caches.match(req).then(hit => hit || fetch(req).then(res => {
+      fetch(req).then(res => {
         if (res && res.ok) caches.open(CACHE).then(c => c.put(req, res.clone())).catch(() => {});
         return res;
-      }).catch(() => hit))
+      }).catch(() => caches.match(req))
     );
     return;
   }
