@@ -7,7 +7,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v10';
+const APP_VER = 'v11';
 let LOGIN_PICK = 'owner';
 function showVer(){
   const v = el('ver'); if(v) v.textContent = APP_VER;
@@ -230,9 +230,12 @@ function downloadAccounts(rows){
   const head = 'الاسم,اسم الدخول,كلمة السر,الصلاحية\n';
   const body = rows.map(r => [r.name, r.username, r.pass, r.role==='owner'?'مالك':'موظف'].join(',')).join('\n');
   const blob = new Blob(['\ufeff'+head+body], {type:'text/csv;charset=utf-8'});
+  const name = 'anotha-accounts-' + new Date().toISOString().slice(0,10) + '.csv';
+  // على الآيفون الملف بيتحفظ عن طريق المشاركة، وعلى أندرويد/الكمبيوتر بينزل عادي
+  if(typeof saveFileIosAware === 'function'){ saveFileIosAware(blob, name, 'نزلت القايمة'); return }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'anotha-accounts-' + new Date().toISOString().slice(0,10) + '.csv';
+  a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(a.href) }, 4000);
 }
