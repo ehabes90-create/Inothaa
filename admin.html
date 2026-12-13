@@ -295,7 +295,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v7</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v9</div>
   </div>
 </div>
 
@@ -539,6 +539,12 @@ function wireAuth(){
     firebase.auth().onAuthStateChanged(async function(u){
       if(u){
         const r = await loadRole(u);
+        if(r && r.role === 'disabled'){
+          el('lerr').textContent = 'الحساب ده موقوف — كلّم صاحب المحل';
+          el('lerr').style.display = 'block';
+          try{ firebase.auth().signOut() }catch(e){}
+          return;
+        }
         ROLE = r || { role:'owner', name:(u.email||'').split('@')[0], uid:u.uid };
         applyRole(); showVer();
         el('login').style.display='none';
