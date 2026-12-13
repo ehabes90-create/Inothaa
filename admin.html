@@ -274,6 +274,24 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .schip-o{background:var(--coral-t);color:var(--coral-d)}
 .schip-e{background:var(--primary-t);color:var(--primary)}
 .code-tag{font-size:.62rem;color:var(--t2);font-family:monospace;direction:ltr;letter-spacing:.5px}
+/* ══ قفل البصمة ══ */
+#biolock{position:fixed;inset:0;z-index:10000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;padding:1.5rem;background:var(--bg);text-align:center}
+#biolock .bl-logo{font-size:1.45rem;font-weight:900;color:var(--primary);letter-spacing:.5px}
+#biolock .bl-fp{width:112px;height:112px;border-radius:50%;background:var(--primary-t);border:2px solid #BFDCCE;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s}
+#biolock .bl-fp:active{transform:scale(.94)}
+#biolock .bl-msg{font-size:.9rem;color:var(--t2);min-height:2.6em;max-width:20rem;line-height:1.7}
+#biolock .bl-btn{border:none;border-radius:14px;padding:.85rem 1.6rem;font-family:inherit;font-weight:800;font-size:.95rem;background:var(--primary);color:#fff;box-shadow:var(--sh2)}
+#biolock .bl-btn[disabled]{opacity:.6}
+#biolock .bl-esc{background:#fff;border:1px solid var(--b2);border-radius:12px;padding:.7rem 1.2rem;font-family:inherit;font-weight:700;font-size:.85rem;color:var(--t2)}
+#biolock .bl-note{font-size:.68rem;color:var(--t3);max-width:18rem;line-height:1.8}
+.biom{position:fixed;inset:0;z-index:10040;display:none;align-items:center;justify-content:center;background:rgba(20,30,26,.45);padding:1.2rem}
+.biom .bim-box{background:var(--card);border-radius:18px;padding:1.2rem;max-width:22rem;width:100%;box-shadow:var(--sh2);text-align:center}
+.biom .bim-t{font-weight:900;font-size:1.05rem;color:var(--primary);margin-bottom:.45rem}
+.biom .bim-s{font-size:.82rem;color:var(--t2);line-height:1.8;margin-bottom:.9rem}
+.biom .bim-row{display:flex;gap:.5rem}
+.biom .bim-row button{flex:1;border-radius:12px;padding:.75rem .5rem;font-family:inherit;font-weight:800;font-size:.88rem;border:1px solid transparent}
+.biom .bim-go{background:var(--primary);color:#fff}
+.biom .bim-later{background:var(--card2);color:var(--t2);border-color:var(--b2)}
 @media print{#fab-scan,#scan-ov,.bnav,.topbar{display:none!important}}
 </style>
 </head>
@@ -295,7 +313,38 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v9</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v10</div>
+  </div>
+</div>
+
+<div id="biolock">
+  <div class="bl-logo">إنوثه</div>
+  <div class="bl-fp" id="bio-fp" onclick="bioUnlock()">
+    <svg viewBox="0 0 24 24" width="58" height="58" fill="none" stroke="#0E5F4A" stroke-width="1.5" stroke-linecap="round">
+      <path d="M12 3.2c-3.6 0-6.4 2.8-6.4 6.4v2.2"/>
+      <path d="M18.4 9.6c0-3.6-2.8-6.4-6.4-6.4"/>
+      <path d="M12 6.3a3.3 3.3 0 0 1 3.3 3.3v3.3a7.4 7.4 0 0 1-1 3.6"/>
+      <path d="M8.7 9.6A3.3 3.3 0 0 1 12 6.3"/>
+      <path d="M8.7 12.7v1.7c0 1.4.4 2.7 1.1 3.8"/>
+      <path d="M12 9.7a.9.9 0 0 1 .9.9v2.7c0 1.7-.5 3.3-1.4 4.6"/>
+      <path d="M5.8 15.4c0 1.5.4 3 1.1 4.2"/>
+      <path d="M17.1 15c0 1.6-.4 3.1-1.2 4.4"/>
+    </svg>
+  </div>
+  <div class="bl-msg" id="bio-msg">حطّ صباعك على حساس البصمة عشان تفتح التطبيق</div>
+  <button class="bl-btn" id="bio-btn" onclick="bioUnlock()">دخول بالبصمة</button>
+  <button class="bl-esc" onclick="bioPasswordEscape()">دخول بكلمة السر</button>
+  <div class="bl-note">القفل ده على الجهاز ده بس. بيمنع أي حد يفتح التطبيق من موبايلك، ومش بيغيّر كلمة السر.</div>
+</div>
+
+<div class="biom" id="biooffer">
+  <div class="bim-box">
+    <div class="bim-t">تفعيل الدخول بالبصمة</div>
+    <div class="bim-s">تقدر تفتح التطبيق بعد كده ببصمة إيدك بدل ما تكتب كلمة السر كل مرة. البصمة بتتسجل على الجهاز ده بس ومش بتتخزن على السيرفر.</div>
+    <div class="bim-row">
+      <button class="bim-go" onclick="bioOfferNow()">فعّل البصمة</button>
+      <button class="bim-later" onclick="bioOfferLater()">مش دلوقتي</button>
+    </div>
   </div>
 </div>
 
@@ -446,7 +495,13 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
       <div class="ps" style="margin-bottom:.6rem">اطبع ملصقات QR للأصناف والصقها على الهدوم — كل صنف بكوده وسعره.</div>
       <button class="btn btn-out" onclick="printLabels()">🖨️ طباعة الملصقات</button>
     </div>
-    <div class="card" style="margin-top:.7rem">
+<div class="card" style="margin-top:.7rem">
+      <div class="ctitle">🔒 الدخول بالبصمة</div>
+      <div class="ps" style="margin-bottom:.6rem" id="bio-set-status">البصمة مش مفعّلة على الجهاز ده</div>
+      <button class="btn btn-out" id="bio-set-btn" onclick="bioEnroll()">تفعيل الدخول بالبصمة</button>
+      <div class="ps" style="margin-top:.5rem;font-size:.7rem">البصمة بتتسجل على الجهاز ده بس. لو غيّرت موبايل، سجّلها من جديد من هنا.</div>
+    </div>
+        <div class="card" style="margin-top:.7rem">
       <div class="ctitle">📲 تثبيت التطبيق</div>
       <div class="ps" style="margin-bottom:.6rem">ثبّت اللوحة على الشاشة الرئيسية — تفتح زي أي تطبيق وتشتغل بدون إنترنت.</div>
       <button class="btn btn-out" id="install-btn2" onclick="installApp()">📲 تثبيت على الشاشة</button>
@@ -511,10 +566,189 @@ window.addEventListener('load', function() {
   document.head.appendChild(s1);
 });
 
+/* ══════════════════════════════════════════
+   الدخول بالبصمة (WebAuthn) — قفل على الجهاز
+   معرّف البصمة بيتخزن في الجهاز بس (localStorage) ومش بيروح Firebase.
+   ══════════════════════════════════════════ */
+const BIO_KEY  = uid => 'ina_bio_' + uid;
+const BIO_SKIP = uid => 'ina_bio_skip_' + uid;
+let BIO = { credId:null, uid:null, busy:false };
+let UNLOCKED = false;      // الجلسة دي اتفتحت (بالبصمة أو بكلمة السر)
+let PERSIST_READY = null;  // وعد setPersistence(LOCAL)
+
+const bioSupported = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && navigator.credentials.get);
+async function bioPlatformAvailable(){
+  try{
+    if(!bioSupported()) return false;
+    if(typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') return false;
+    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+  }catch(e){ return false }
+}
+function b64e(buf){
+  const u = new Uint8Array(buf); let s='';
+  for(let i=0;i<u.length;i++) s += String.fromCharCode(u[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function b64d(str){
+  let s = String(str).replace(/-/g,'+').replace(/_/g,'/');
+  while(s.length % 4) s += '=';
+  const bin = atob(s), u = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+function bioGet(uid){ try{ return uid ? localStorage.getItem(BIO_KEY(uid)) : null }catch(e){ return null } }
+function bioSave(uid,id){ try{ localStorage.setItem(BIO_KEY(uid), id); return true }catch(e){ return false } }
+function bioDrop(uid){ try{ localStorage.removeItem(BIO_KEY(uid)) }catch(e){} }
+function bioUV(ad){ try{ return (new Uint8Array(ad)[32] & 0x04) === 0x04 }catch(e){ return false } }
+function bioRandom(){ return crypto.getRandomValues(new Uint8Array(32)) }
+
+async function bioEnroll(){
+  if(BIO.busy) return;
+  if(!ROLE || !ROLE.uid){ toast('مش قادر أحدد الحساب — اعمل دخول تاني','r'); return }
+  if(!(await bioPlatformAvailable())){ toast('الجهاز أو المتصفح ده مش بيدعم البصمة','r'); return }
+  BIO.busy = true;
+  try{
+    const uid = ROLE.uid;
+    const cred = await navigator.credentials.create({ publicKey:{
+      challenge: bioRandom(),
+      rp: { name:'أنوثه' },
+      user: {
+        id: new TextEncoder().encode(uid),
+        name: (ROLE.username || ROLE.name || 'user') + '@anotha.app',
+        displayName: ROLE.name || 'أنوثه'
+      },
+      pubKeyCredParams: [{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection: { authenticatorAttachment:'platform', userVerification:'required', residentKey:'preferred', requireResidentKey:false },
+      timeout: 60000,
+      attestation: 'none'
+    }});
+    if(!cred || !cred.rawId) throw new Error('no-credential');
+    const id = b64e(cred.rawId);
+    if(!bioSave(uid,id)) throw new Error('storage-blocked');
+    BIO.credId = id;
+    renderBioSetting();
+    toast('✅ تم تفعيل الدخول بالبصمة على الجهاز ده','g');
+  }catch(e){
+    const n = (e && (e.name || e.message)) || '';
+    if(n === 'NotAllowedError') toast('اتلغى التفعيل — جرب تاني وقت ما تحب','r');
+    else if(n === 'InvalidStateError') toast('البصمة متسجلة بالفعل على الجهاز ده','r');
+    else if(n === 'storage-blocked') toast('المتصفح مش سامح بالتخزين — البصمة مش هتشتغل','r');
+    else toast('مش قادر أفعّل البصمة (' + n + ')','r');
+  }finally{ BIO.busy = false }
+}
+
+async function bioUnlock(){
+  if(BIO.busy) return;
+  const uid = BIO.uid || (firebase.auth().currentUser || {}).uid;
+  const id = bioGet(uid);
+  if(!id){ hideBioLock(); return }
+  BIO.busy = true;
+  const msg = el('bio-msg'), btn = el('bio-btn');
+  if(msg) msg.textContent = '⏳ بنستنى البصمة...';
+  if(btn) btn.disabled = true;
+  try{
+    const cred = await navigator.credentials.get({ publicKey:{
+      challenge: bioRandom(), timeout: 60000, userVerification: 'required',
+      allowCredentials: [{ type:'public-key', id: b64d(id) }]
+    }});
+    const okId = !!(cred && cred.rawId && b64e(cred.rawId) === id);
+    const okUV = !!(cred && cred.response && bioUV(cred.response.authenticatorData));
+    if(okId && okUV){ unlockApp(); return }
+    if(msg) msg.textContent = '❌ البصمة مش مطابقة — جرب تاني';
+  }catch(e){
+    const n = (e && e.name) || '';
+    if(n === 'NotAllowedError'){ if(msg) msg.textContent = 'اتلغت البصمة — دوس على الزر وجرب تاني، أو ادخل بكلمة السر'; }
+    else if(n === 'InvalidStateError' || n === 'NotFoundError'){ bioDrop(uid); if(msg) msg.textContent = 'البصمة المسجلة مش موجودة على الجهاز — ادخل بكلمة السر'; }
+    else { if(msg) msg.textContent = 'مش قادر أستخدم البصمة (' + (n || 'خطأ') + ') — ادخل بكلمة السر'; }
+  }finally{ BIO.busy = false; if(btn) btn.disabled = false }
+}
+
+async function showBioLock(){
+  const l = el('biolock'); if(!l) return;
+  el('login').style.display = 'none';
+  el('branch-sel').style.display = 'none';
+  el('app').style.display = 'none';
+  l.style.display = 'flex';
+  const msg = el('bio-msg'), btn = el('bio-btn');
+  if(btn) btn.style.display = 'block';
+  const avail = await bioPlatformAvailable();
+  if(!avail){
+    if(btn) btn.style.display = 'none';
+    if(msg) msg.textContent = 'البصمة مش متاحة على الجهاز ده دلوقتي — تقدر تدخل بكلمة السر';
+    return;
+  }
+  if(msg) msg.textContent = 'حطّ صباعك على حساس البصمة عشان تفتح التطبيق';
+  setTimeout(bioUnlock, 400);
+}
+function hideBioLock(){ const l = el('biolock'); if(l) l.style.display = 'none' }
+
+function unlockApp(){
+  UNLOCKED = true;
+  hideBioLock();
+  el('login').style.display = 'none';
+  if(el('app').style.display !== 'block') el('branch-sel').style.display = 'flex';
+  const st = el('fbstat');
+  if(st && ROLE){ st.className = 'fbconn'; st.textContent = '✅ داخل بحساب ' + (ROLE.name || ''); }
+  renderBioSetting();
+}
+
+function bioPasswordEscape(){
+  hideBioLock();
+  UNLOCKED = false;
+  try{ firebase.auth().signOut() }catch(e){}
+  el('login').style.display = 'flex';
+  el('branch-sel').style.display = 'none';
+  el('app').style.display = 'none';
+  const st = el('fbstat');
+  if(st){ st.className = 'fbload'; st.textContent = 'ادخل بكلمة السر عشان تفتح التطبيق'; }
+}
+
+function renderBioSetting(){
+  const t = el('bio-set-status'), b = el('bio-set-btn');
+  if(!t || !b) return;
+  if(bioGet(ROLE && ROLE.uid)){
+    t.textContent = '✅ البصمة مفعّلة على الجهاز ده';
+    b.textContent = 'إيقاف البصمة على الجهاز ده';
+    b.onclick = bioDisable;
+  } else {
+    t.textContent = 'البصمة مش مفعّلة على الجهاز ده';
+    b.textContent = 'تفعيل الدخول بالبصمة';
+    b.onclick = bioEnroll;
+  }
+}
+function bioDisable(){
+  if(!ROLE || !ROLE.uid) return;
+  bioDrop(ROLE.uid);
+  BIO.credId = null;
+  renderBioSetting();
+  toast('تم إيقاف البصمة على الجهاز ده — الدخول بقى بكلمة السر','');
+}
+
+async function maybeOfferBio(){
+  if(!ROLE || !ROLE.uid) return;
+  if(bioGet(ROLE.uid)) return;
+  try{ if(localStorage.getItem(BIO_SKIP(ROLE.uid))) return }catch(e){}
+  if(!(await bioPlatformAvailable())) return;
+  const m = el('biooffer'); if(m) m.style.display = 'flex';
+}
+function bioOfferLater(){
+  try{ if(ROLE && ROLE.uid) localStorage.setItem(BIO_SKIP(ROLE.uid),'1') }catch(e){}
+  const m = el('biooffer'); if(m) m.style.display = 'none';
+}
+function bioOfferNow(){
+  const m = el('biooffer'); if(m) m.style.display = 'none';
+  bioEnroll();
+}
+
 function initFirebase() {
   try {
     if (firebase.apps.length) return;
     firebase.initializeApp(firebaseConfig);
+    // الجلسة تفضل محفوظة على الجهاز (LOCAL) — مش بيتسجل خروج بين كل فتحة والتانية
+    try{
+      const P = (firebase.auth.Auth && firebase.auth.Auth.Persistence) ? firebase.auth.Auth.Persistence : { LOCAL:'local' };
+      PERSIST_READY = firebase.auth().setPersistence(P.LOCAL);
+    }catch(e){ PERSIST_READY = Promise.resolve(); }
     window._db = firebase.database();
     db.ref('.info/connected').on('value', snap => {
       FB_CONNECTED = snap.val() === true;
@@ -547,10 +781,18 @@ function wireAuth(){
         }
         ROLE = r || { role:'owner', name:(u.email||'').split('@')[0], uid:u.uid };
         applyRole(); showVer();
+        BIO.uid = u.uid;
+        // لو فيه بصمة متسجلة على الجهاز ده، مفيش حاجة بتظهر قبل ما البصمة تتأكد
+        if(!UNLOCKED && bioGet(u.uid)){ showBioLock(); return; }
+        UNLOCKED = true;
         el('login').style.display='none';
         if(el('app').style.display!=='block') el('branch-sel').style.display='flex';
         const st=el('fbstat'); if(st){st.className='fbconn';st.textContent='✅ داخل بحساب '+(ROLE.name||u.email);}
+        renderBioSetting();
+        if(!bioGet(u.uid)) setTimeout(maybeOfferBio, 800);
       } else {
+        BIO.uid = null;
+        hideBioLock();
         el('login').style.display='flex';
         el('branch-sel').style.display='none';
         el('app').style.display='none';
@@ -660,9 +902,13 @@ function login(){
   if(!email||!pass){ show('اكتب الإيميل وكلمة السر'); return; }
   if(!window.firebase||!firebase.auth){ show('لسه بيتصل بـ Firebase — استنى ثانية وجرب تاني'); return; }
   const b=el('lbtn'); b.disabled=true; b.textContent='...';
-  firebase.auth().signInWithEmailAndPassword(email,pass)
+  const wasUnlocked = UNLOCKED;
+  UNLOCKED = true; // الدخول بكلمة السر بيفتح التطبيق في الجلسة دي — مش هنطلب بصمة بعدها
+  Promise.resolve(PERSIST_READY)
+    .then(()=>firebase.auth().signInWithEmailAndPassword(email,pass))
     .then(()=>{ localStorage.setItem('ina_email',email); el('lp').value=''; el('lerr').style.display='none'; })
     .catch(err=>{
+      UNLOCKED = wasUnlocked;
       const c=(err&&err.code)||'';
       if(/wrong-password|invalid-credential|user-not-found|invalid-email|invalid-login/.test(c)) show('❌ الإيميل أو كلمة السر غلط');
       else if(/too-many/.test(c)) show('⛔ محاولات كتير — استنى شوية وجرب تاني');
@@ -678,7 +924,7 @@ function enterBranch(br){
   if(ROLE.role==='employee') goPage('pg-sales');
 }
 function switchBranch(){el('app').style.display='none';el('branch-sel').style.display='flex';listeners.forEach(off=>off());listeners=[]}
-function logout(){try{firebase.auth().signOut()}catch(e){}el('login').style.display='flex';el('branch-sel').style.display='none';el('app').style.display='none';el('lp').value='';listeners.forEach(off=>off());listeners=[]}
+function logout(){UNLOCKED=false;BIO.uid=null;hideBioLock();try{firebase.auth().signOut()}catch(e){}el('login').style.display='flex';el('branch-sel').style.display='none';el('app').style.display='none';el('lp').value='';listeners.forEach(off=>off());listeners=[]}
 function applyBranding(){
   const L=CUR==='ladies';
   el('tlogo').className='tlogo '+(L?'tlogo-l':'tlogo-a');
