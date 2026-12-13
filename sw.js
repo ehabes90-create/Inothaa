@@ -1,7 +1,7 @@
 /* أنوثه — service worker
    نسخة الكاش: زوّد الرقم ده مع أي تعديل على الملفات الأساسية */
 const CACHE = 'anotha-v11';
-const SHELL = ['./admin.html', './qrg.js', './roles.js', './app.webmanifest', './icon-app.svg', './jsqr.js', './apple-touch-icon-180.png'];
+const SHELL = ['./admin.html', './qrg.js', './roles.js', './app.webmanifest', './icon-app.svg', './jsqr.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
