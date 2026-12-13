@@ -7,7 +7,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v13';
+const APP_VER = 'v14';
 let LOGIN_PICK = 'owner';
 function showVer(){
   const v = el('ver'); if(v) v.textContent = APP_VER;
