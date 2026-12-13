@@ -134,6 +134,91 @@ async function addStaff(){
     else toast('مش قادر أنشئ الحساب ('+c+')','r');
   }finally{ b.disabled=false; b.textContent = old; }
 }
+const BULK_SPEC = (function(){
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  const num = n => String(n).split('').map(d => ar[+d]).join('');
+  const list = [
+    {name:'إيهاب', username:'ehab',    role:'owner'},
+    {name:'أحمد',  username:'ahmed',   role:'owner'},
+    {name:'محمد',  username:'mohamed', role:'owner'}
+  ];
+  for(let i=1;i<=10;i++) list.push({name:'موظف ' + num(i), username:'emp'+i, role:'employee'});
+  return list;
+})();
+
+function genPass(){
+  const A = 'abcdefghjkmnpqrstuvwxyz', B = 'ABCDEFGHJKLMNPQRSTUVWXYZ', N = '23456789', S = '!@#$%';
+  const all = A+B+N+S, out = [];
+  const rnd = n => { const b = new Uint8Array(1); crypto.getRandomValues(b); return b[0] % n };
+  out.push(A[rnd(A.length)], B[rnd(B.length)], N[rnd(N.length)], S[rnd(S.length)]);
+  for(let i=0;i<8;i++) out.push(all[rnd(all.length)]);
+  for(let i=out.length-1;i>0;i--){ const j = rnd(i+1); const t = out[i]; out[i] = out[j]; out[j] = t }
+  return out.join('');
+}
+
+async function bulkCreate(){
+  if(ROLE.role !== 'owner'){ toast('الصفحة دي للمالك بس','r'); return }
+  const btn = el('bulk-btn'), prog = el('bulk-prog'), out = el('bulk-out');
+  if(!confirm('هيتعمل ١٣ حساب (٣ ملاك + ١٠ موظفين). الأسماء اللي موجودة هتتخطى. نكمل؟')) return;
+  btn.disabled = true; const label = btn.textContent; btn.textContent = '...';
+  out.innerHTML = '';
+  const made = [], skipped = [];
+  const name = 'bulk' + Date.now();
+  let sec = null;
+  try{
+    sec = firebase.initializeApp(firebaseConfig, name);
+    await sec.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+    for(let i=0;i<BULK_SPEC.length;i++){
+      const p = BULK_SPEC[i];
+      if(prog) prog.textContent = '⏳ ' + (i+1) + ' / ' + BULK_SPEC.length + ' — ' + p.name + ' (' + p.username + ')';
+      const email = roleEmail(p.username);
+      const pass = genPass();
+      try{
+        const cred = await sec.auth().createUserWithEmailAndPassword(email, pass);
+        const uid = cred.user.uid;
+        try{ await sec.auth().signOut() }catch(e){}
+        await db.ref('roles/'+uid).set({ name:p.name, username:p.username, role:p.role, email:email, created:Date.now() });
+        made.push({ name:p.name, username:p.username, pass:pass, role:p.role });
+      }catch(e){
+        const c = (e && e.code) || '';
+        skipped.push({ name:p.name, username:p.username, why: /email-already-in-use/.test(c) ? 'الاسم موجود بالفعل' : (/operation-not-allowed/.test(c) ? 'تسجيل الإيميل مقفول في المشروع' : (c||'خطأ')) });
+        try{ await sec.auth().signOut() }catch(e2){}
+      }
+    }
+  }catch(e){
+    if(prog) prog.textContent = '❌ مش قادر أبدأ: ' + ((e&&e.code)||e);
+  }finally{
+    try{ if(sec) await sec.delete() }catch(e){}
+    btn.disabled = false; btn.textContent = label;
+  }
+  if(prog) prog.textContent = '✅ اتعمل ' + made.length + ' حساب · اتخطى ' + skipped.length;
+  if(out){
+    const rows = made.map(m => '<div class="na-r"><span>' + (m.role==='owner'?'👑':'👤') + ' ' + m.name + '</span><b>' + m.username + ' / ' + m.pass + '</b></div>').join('');
+    const skipRows = skipped.map(s2 => '<div class="na-r"><span>' + s2.name + ' (' + s2.username + ')</span><b style="font-family:inherit">' + s2.why + '</b></div>').join('');
+    out.innerHTML = '<div class="newacct"><div class="na-t">✅ الحسابات اللي اتعملت — دي المرة الوحيدة اللي بتظهر فيها</div>' + (rows||'<div class="na-r">مفيش</div>') +
+      (skipped.length ? '<div class="na-t" style="margin-top:.6rem">⏭️ اللي اتخطى</div>' + skipRows : '') +
+      '<div class="na-h">صوّر الشاشة دي أو نزّل الملف تحت قبل ما تقفل الصفحة.</div></div>';
+    if(made.length){
+      const dl = document.createElement('button');
+      dl.className = 'btn btn-out'; dl.style.marginTop = '.6rem'; dl.textContent = '⬇️ نزّل القايمة (CSV)';
+      dl.onclick = function(){ downloadAccounts(made) };
+      out.appendChild(dl);
+    }
+  }
+  renderStaff();
+}
+
+function downloadAccounts(rows){
+  const head = 'الاسم,اسم الدخول,كلمة السر,الصلاحية\n';
+  const body = rows.map(r => [r.name, r.username, r.pass, r.role==='owner'?'مالك':'موظف'].join(',')).join('\n');
+  const blob = new Blob(['\ufeff'+head+body], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'anotha-accounts-' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href) }, 4000);
+}
+
 async function renderStaff(){
   const box = el('staff-list'); if(!box) return;
   if(ROLE.role !== 'owner'){ box.innerHTML = ''; return }
