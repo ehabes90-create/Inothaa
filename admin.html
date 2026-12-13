@@ -747,8 +747,9 @@ function initFirebase() {
     // الجلسة تفضل محفوظة على الجهاز (LOCAL) — مش بيتسجل خروج بين كل فتحة والتانية
     try{
       const P = (firebase.auth.Auth && firebase.auth.Auth.Persistence) ? firebase.auth.Auth.Persistence : { LOCAL:'local' };
-      PERSIST_READY = firebase.auth().setPersistence(P.LOCAL);
-    }catch(e){ PERSIST_READY = Promise.resolve(); }
+      // لو المتصفح مش سامح بتخزين الجلسة، منقفش الدخول: بنكمل عادي
+      PERSIST_READY = Promise.resolve(firebase.auth().setPersistence(P.LOCAL)).catch(()=>null);
+    }catch(e){ PERSIST_READY = Promise.resolve(null); }
     window._db = firebase.database();
     db.ref('.info/connected').on('value', snap => {
       FB_CONNECTED = snap.val() === true;
@@ -904,7 +905,7 @@ function login(){
   const b=el('lbtn'); b.disabled=true; b.textContent='...';
   const wasUnlocked = UNLOCKED;
   UNLOCKED = true; // الدخول بكلمة السر بيفتح التطبيق في الجلسة دي — مش هنطلب بصمة بعدها
-  Promise.resolve(PERSIST_READY)
+  Promise.resolve(PERSIST_READY).catch(()=>null)
     .then(()=>firebase.auth().signInWithEmailAndPassword(email,pass))
     .then(()=>{ localStorage.setItem('ina_email',email); el('lp').value=''; el('lerr').style.display='none'; })
     .catch(err=>{
@@ -1475,4 +1476,4 @@ function backupCSV(){
 }
 </script>
 </body>
-</html>
+    </html>
