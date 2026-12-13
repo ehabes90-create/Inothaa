@@ -168,7 +168,7 @@ async function bulkCreate(){
   if(!confirm('هيتعمل ١٣ حساب (٣ ملاك + ١٠ موظفين). الأسماء اللي موجودة هتتخطى. نكمل؟')) return;
   btn.disabled = true; const label = btn.textContent; btn.textContent = '...';
   out.innerHTML = '';
-  const made = [], skipped = [];
+  const made = [], skipped = [], orphan = [];
   const name = 'bulk' + Date.now();
   let sec = null;
   try{
@@ -179,16 +179,22 @@ async function bulkCreate(){
       if(prog) prog.textContent = '⏳ ' + (i+1) + ' / ' + BULK_SPEC.length + ' — ' + p.name + ' (' + p.username + ')';
       const email = roleEmail(p.username);
       const pass = genPass();
+      let uid = null;
       try{
         const cred = await sec.auth().createUserWithEmailAndPassword(email, pass);
-        const uid = cred.user.uid;
+        uid = cred.user.uid;
         try{ await sec.auth().signOut() }catch(e){}
-        await db.ref('roles/'+uid).set({ name:p.name, username:p.username, role:p.role, email:email, created:Date.now() });
-        made.push({ name:p.name, username:p.username, pass:pass, role:p.role });
       }catch(e){
         const c = (e && e.code) || '';
         skipped.push({ name:p.name, username:p.username, why: /email-already-in-use/.test(c) ? 'الاسم موجود بالفعل' : (/operation-not-allowed/.test(c) ? 'تسجيل الإيميل مقفول في المشروع' : (c||'خطأ')) });
         try{ await sec.auth().signOut() }catch(e2){}
+        continue;
+      }
+      try{
+        await db.ref('roles/'+uid).set({ name:p.name, username:p.username, role:p.role, email:email, created:Date.now() });
+        made.push({ name:p.name, username:p.username, pass:pass, role:p.role });
+      }catch(e){
+        orphan.push({ name:p.name, username:p.username, uid:uid, why:((e&&e.code)||'خطأ') });
       }
     }
   }catch(e){
@@ -197,12 +203,14 @@ async function bulkCreate(){
     try{ if(sec) await sec.delete() }catch(e){}
     btn.disabled = false; btn.textContent = label;
   }
-  if(prog) prog.textContent = '✅ اتعمل ' + made.length + ' حساب · اتخطى ' + skipped.length;
+  if(prog) prog.textContent = '✅ اتعمل ' + made.length + ' حساب · اتخطى ' + skipped.length + (orphan.length ? ' · ناقص صلاحية ' + orphan.length : '');
   if(out){
     const rows = made.map(m => '<div class="na-r"><span>' + (m.role==='owner'?'👑':'👤') + ' ' + m.name + '</span><b>' + m.username + ' / ' + m.pass + '</b></div>').join('');
     const skipRows = skipped.map(s2 => '<div class="na-r"><span>' + s2.name + ' (' + s2.username + ')</span><b style="font-family:inherit">' + s2.why + '</b></div>').join('');
+    const orphanRows = orphan.map(o => '<div class="na-r"><span>' + o.name + ' (' + o.username + ')</span><b style="font-family:inherit">' + o.why + ' — ' + o.uid + '</b></div>').join('');
     out.innerHTML = '<div class="newacct"><div class="na-t">✅ الحسابات اللي اتعملت — دي المرة الوحيدة اللي بتظهر فيها</div>' + (rows||'<div class="na-r">مفيش</div>') +
       (skipped.length ? '<div class="na-t" style="margin-top:.6rem">⏭️ اللي اتخطى</div>' + skipRows : '') +
+      (orphan.length ? '<div class="na-t" style="margin-top:.6rem">⚠️ حساب اتعمل بس صلاحيته مش اتسجلت — قولهولي</div>' + orphanRows : '') +
       '<div class="na-h">صوّر الشاشة دي أو نزّل الملف تحت قبل ما تقفل الصفحة.</div></div>';
     if(made.length){
       const dl = document.createElement('button');
