@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#FAF6EF">
 <link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="أنوثه">
@@ -201,6 +202,13 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .tinc.sel{border-color:var(--green);background:var(--green-t);color:var(--green)}
 .texp.sel{border-color:var(--red);background:var(--red-t);color:var(--red)}
 .tob.sel{border-color:var(--blue);background:var(--blue-t);color:var(--blue)}
+.tg.pay4{grid-template-columns:1fr 1fr}
+.tpay.sel{border-color:var(--primary);background:var(--primary-t);color:var(--primary)}
+.pay-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem 0;border-bottom:1px dashed #D8E4DD;font-size:.84rem}
+.pay-row:last-child{border:none}
+.pay-row b{font-variant-numeric:tabular-nums;color:var(--primary);white-space:nowrap}
+.pay-row .pc{color:var(--t3);font-size:.7rem;font-weight:600}
+.pay-tag{font-size:.66rem;font-weight:700;padding:.1rem .4rem;border-radius:999px;background:var(--card2);color:var(--t2);white-space:nowrap}
 .chips{display:flex;gap:.35rem;overflow-x:auto;padding-bottom:.32rem;margin-bottom:.82rem;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex-shrink:0;padding:.38rem .9rem;border-radius:20px;border:1px solid var(--b2);background:var(--card);color:var(--t2);font-size:.76rem;font-weight:600;white-space:nowrap;transition:all .2s;cursor:pointer}
@@ -313,7 +321,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v11</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v12</div>
   </div>
 </div>
 
@@ -1026,7 +1034,12 @@ function renderDash(){
 // ══════════════════════════════════════════
 //  SALES
 // ══════════════════════════════════════════
-let sTab=0,sPer='today',sType='cash';
+let sTab=0,sPer='today',sType='cash',sPay='cash';
+const PAY_LABELS={cash:'كاش',instapay:'إنستاباي',wallet:'محفظة إلكترونية',visa:'فيزا'};
+const PAY_ICONS={cash:'💵',instapay:'🏦',wallet:'📱',visa:'💳'};
+const PAY_KEYS=['cash','instapay','wallet','visa'];
+const payLabel=p=>PAY_LABELS[p]||'غير محدد';
+const payIcon=p=>PAY_ICONS[p]||'❔';
 function setSTab(i){sTab=i;document.querySelectorAll('#stabs .tab').forEach((b,j)=>b.classList.toggle('on',i===j));renderSales()}
 function renderSales(){
   const all=DATA.sales||[],d=new Date(),todayS=dStr(),mn=d.getMonth(),yr=d.getFullYear();
@@ -1040,13 +1053,15 @@ function renderSales(){
   if(sTab===0){
     const md=[];for(let i=5;i>=0;i--){const dd=new Date(d.getFullYear(),d.getMonth()-i,1);const lbl=dd.toLocaleDateString('ar-EG',{month:'short'});const val=all.filter(s=>{const sd=new Date(s.ts);return sd.getMonth()===dd.getMonth()&&sd.getFullYear()===dd.getFullYear()&&s.type!=='return'}).reduce((a,b)=>a+b.amount,0);md.push({lbl,val})}
     const mx=Math.max(...md.map(m=>m.val),1);
-    html=`${pbar}<div class="kgrid"><div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(cash+cred-ret)}</div><div class="klbl">صافي</div></div><div class="kpi kg2"><div class="kico">💰</div><div class="kval">${fmt(cash)}</div><div class="klbl">نقدي</div></div><div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(cred)}</div><div class="klbl">آجل</div></div><div class="kpi kg5"><div class="kico">🔄</div><div class="kval">${fmt(ret)}</div><div class="klbl">مرتجعات</div></div></div>
+    html=`${pbar}<div class="kgrid"><div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(cash+cred-ret)}</div><div class="klbl">صافي</div></div><div class="kpi kg2"><div class="kico">💰</div><div class="kval">${fmt(cash)}</div><div class="klbl">مدفوع</div></div><div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(cred)}</div><div class="klbl">آجل</div></div><div class="kpi kg5"><div class="kico">🔄</div><div class="kval">${fmt(ret)}</div><div class="klbl">مرتجعات</div></div></div>
+    ${payCard(f)}
     <div class="card"><div class="ctitle">📊 آخر 6 شهور</div><div class="chart">${md.map(m=>{const h=Math.max(3,Math.round(m.val/mx*100));return`<div class="bc"><div class="bv">${m.val>0?(m.val/1000).toFixed(0)+'k':''}</div><div class="bw"><div class="b bgold" style="height:${h}%"></div></div><div class="bl2">${m.lbl}</div></div>`}).join('')}</div></div>
     <div class="card"><div class="ctitle">آخر العمليات</div>${!f.length?'<p style="color:var(--t3);font-size:.8rem;text-align:center;padding:1rem">لا توجد مبيعات</p>':f.slice(-6).reverse().map(s=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${s.desc}</div><div class="tm">${s.dateStr}${s.client?' · '+s.client:''}</div></div><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div></div>`).join('')}</div>`;
   } else if(sTab===1){
     const prods=allP(),stock=DATA.stock||{};
     html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">تسجيل بيع جديد</div>
-    <div class="fg"><label class="fl">📌 نوع العملية</label><div class="tg"><button class="to2 tcash sel" id="st-cash" onclick="setSType('cash')">💵<br>نقدي</button><button class="to2 tcred" id="st-cred" onclick="setSType('credit')">📒<br>آجل</button><button class="to2 tret" id="st-ret" onclick="setSType('return')">🔄<br>مرتجع</button></div></div>
+    <div class="fg"><label class="fl">📌 نوع العملية</label><div class="tg"><button class="to2 tcash sel" id="st-cash" onclick="setSType('cash')">💵<br>مدفوع</button><button class="to2 tcred" id="st-cred" onclick="setSType('credit')">📒<br>آجل</button><button class="to2 tret" id="st-ret" onclick="setSType('return')">🔄<br>مرتجع</button></div></div>
+    <div class="fg" id="paygrp"><label class="fl" id="paylbl">💳 الفلوس اتقبضت إزاي؟</label><div class="tg pay4">${PAY_KEYS.map(k=>`<button class="to2 tpay${sPay===k?' sel':''}" id="sp-${k}" onclick="setSPay('${k}')">${PAY_ICONS[k]}<br>${PAY_LABELS[k]}</button>`).join('')}</div></div>
     <div class="fg"><label class="fl">🔗 اختر من المخزون</label><select class="fs" id="sp" onchange="autoFillS()"><option value="">-- اختر منتج --</option>${prods.map(p=>`<option value="${p.id}">${p.emoji} ${p.name} | متبقي: ${stock[p.id]||0} | ${fmt(p.price)} ج</option>`).join('')}</select></div>
     <div class="fg"><label class="fl">📝 وصف البيع *</label><input class="fi" id="sd" placeholder="فستان سواريه ذهبي"></div>
     <div class="frow"><div class="fg"><label class="fl">💰 سعر القطعة *</label><input class="fi" type="number" id="spr" placeholder="0" oninput="updTotal()"></div><div class="fg"><label class="fl">🔢 الكمية</label><input class="fi" type="number" id="sq" value="1" min="1" oninput="updTotal()"></div></div>
@@ -1057,11 +1072,38 @@ function renderSales(){
     <button class="btn btn-out" style="margin-bottom:.5rem" onclick="openScan('sale')">📷 مسح كود وإضافة للسلة</button>
     <button class="btn btn-gold" onclick="confirmSale()">✅ تأكيد البيع</button></div>`;
   } else {
-    html=`${pbar}${!f.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد مبيعات</h3></div>`:f.slice().reverse().map((s,i)=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${s.desc}</div><div class="tm">${s.dateStr}${s.client?' · '+s.client:''}</div></div><div style="display:flex;align-items:center;gap:.33rem"><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div><button class="ibtn dbtn" onclick="delSale('${s._key}')">🗑️</button></div></div>`).join('')}`;
+    html=`${pbar}${!f.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد مبيعات</h3></div>`:f.slice().reverse().map((s,i)=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${s.desc}</div><div class="tm">${s.dateStr}${s.client?' · '+s.client:''}${s.type!=='credit'?' · <span class="pay-tag">'+payIcon(s.pay)+' '+payLabel(s.pay)+'</span>':''}</div></div><div style="display:flex;align-items:center;gap:.33rem"><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div><button class="ibtn dbtn" onclick="delSale('${s._key}')">🗑️</button></div></div>`).join('')}`;
   }
   el('sbody').innerHTML=html; if(sTab===1) renderScanLines();
 }
-function setSType(t){sType=t;['cash','cred','ret'].forEach(x=>{const b=el('st-'+x);if(!b)return;const cm={cash:'tcash',cred:'tcred',ret:'tret'};const mm={cash:'cash',cred:'credit',ret:'return'};b.className=`to2 ${cm[x]}${mm[x]===t?' sel':''}`});const cg=el('scgrp');if(cg)cg.style.display=t==='credit'?'block':'none'}
+function payCard(f){
+  const paid=f.filter(s=>s.type==='cash');
+  const rows=PAY_KEYS.map(k=>({k,label:PAY_LABELS[k],icon:PAY_ICONS[k],
+    total:paid.filter(s=>s.pay===k).reduce((a,b)=>a+b.amount,0),
+    n:paid.filter(s=>s.pay===k).length}));
+  const unk=paid.filter(s=>!s.pay);
+  const unkTotal=unk.reduce((a,b)=>a+b.amount,0);
+  const cred=f.filter(s=>s.type==='credit').reduce((a,b)=>a+b.amount,0);
+  const ret=f.filter(s=>s.type==='return').reduce((a,b)=>a+b.amount,0);
+  const line=(ic,lb,total,n)=>`<div class="pay-row"><span>${ic} ${lb} <span class="pc">${n?n+' عملية':''}</span></span><b>${fmt(total)} ج</b></div>`;
+  let h='<div class="card"><div class="ctitle">💳 طرق استلام الفلوس</div>';
+  h+=rows.map(r=>line(r.icon,r.label,r.total,r.n)).join('');
+  if(unkTotal>0) h+=line('❔','غير محدد (مبيعات قديمة)',unkTotal,unk.length);
+  h+='</div>';
+  if(cred>0||ret>0){
+    h+='<div class="card"><div class="ctitle">📒 خارج الخزنة</div>';
+    if(cred>0) h+=line('📒','آجل — لسه متحصلش',cred,f.filter(s=>s.type==='credit').length);
+    if(ret>0) h+=line('🔄','مرتجعات',ret,f.filter(s=>s.type==='return').length);
+    h+='</div>';
+  }
+  return h;
+}
+function setSType(t){sType=t;['cash','cred','ret'].forEach(x=>{const b=el('st-'+x);if(!b)return;const cm={cash:'tcash',cred:'tcred',ret:'tret'};const mm={cash:'cash',cred:'credit',ret:'return'};b.className=`to2 ${cm[x]}${mm[x]===t?' sel':''}`});const cg=el('scgrp');if(cg)cg.style.display=t==='credit'?'block':'none';
+  const pg=el('paygrp'),pl=el('paylbl');
+  if(pg) pg.style.display = t==='credit' ? 'none' : 'block';
+  if(pl) pl.textContent = t==='return' ? '💳 الفلوس رجعت إزاي؟' : '💳 الفلوس اتقبضت إزاي؟';
+}
+function setSPay(p){sPay=PAY_KEYS.indexOf(p)>-1?p:'cash';PAY_KEYS.forEach(k=>{const b=el('sp-'+k);if(b)b.className='to2 tpay'+(sPay===k?' sel':'')})}
 function autoFillS(){const id=el('sp')?.value;if(!id)return;const p=allP().find(x=>x.id==id);if(!p)return;el('sd').value=p.name;el('spr').value=p.price;updTotal()}
 function updTotal(){const pr=parseFloat(el('spr')?.value)||0,qty=parseInt(el('sq')?.value)||1;const tp=el('stot'),tv=el('stotv');if(tp&&tv){tp.style.display=pr>0?'block':'none';tv.textContent=`الإجمالي: ${fmt(pr*qty)} جنيه`}}
 async function recordSale(){
@@ -1069,7 +1111,7 @@ async function recordSale(){
   const client=el('sc')?.value.trim(),note=el('sn2')?.value.trim(),prodId=el('sp')?.value,type=sType;
   if(!desc){toast('أدخل وصف البيع','r');return}if(!price||price<=0){toast('أدخل سعر صحيح','r');return}if(type==='credit'&&!client){toast('أدخل اسم العميل','r');return}
   const amount=price*qty;
-  const sale={ts:ts(),dateStr:dStr(),desc,price,qty,amount,type,client:client||'',note:note||'',prodId:prodId||''};
+  const sale={ts:ts(),dateStr:dStr(),desc,price,qty,amount,type,pay:(type==='credit'?'':sPay),client:client||'',note:note||'',prodId:prodId||''};
   await rpush('sales',sale);
   if(prodId){
     const curQ=(await rget(`stock/${prodId}`))||0;
@@ -1084,6 +1126,7 @@ async function recordSale(){
     if(ex&&ex._key){await db.ref(`${CUR}/creds/${ex._key}`).update({amount:ex.amount+amount,lastDate:dStr()})}
     else await rpush('creds',{name:client,amount,paid:0,date:dStr(),lastDate:dStr()});
   }
+  sPay='cash';
   toast(`✅ تم — ${fmt(amount)} ج`,'g');sTab=0;renderSales();
 }
 async function delSale(key){if(!key||!confirm('حذف؟'))return;await db.ref(`${CUR}/sales/${key}`).remove();toast('تم الحذف','r')}
@@ -1383,7 +1426,7 @@ async function recordSaleMulti(){
   if(type==='credit' && !client){ toast('أدخل اسم العميل','r'); return }
   const total=scanTotal();
   for(const x of items){
-    await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type,client,note:note||('QR '+codeOf(x.p)),prodId:x.p.id});
+    await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type,pay:(type==='credit'?'':sPay),client,note:note||('QR '+codeOf(x.p)),prodId:x.p.id});
     const curQ=(await rget(`stock/${x.p.id}`))||0;
     const newQ = type!=='return' ? Math.max(0,curQ-x.q) : curQ+x.q;
     await rset(`stock/${x.p.id}`, newQ);
@@ -1394,6 +1437,7 @@ async function recordSaleMulti(){
     else await rpush('creds',{name:client,amount:total,paid:0,date:dStr(),lastDate:dStr()});
   }
   clearScanCart();
+  sPay='cash';
   toast(`✅ تم — ${fmt(total)} ج (${items.length} صنف)`,'g');
   sTab=0; renderSales();
 }
@@ -1472,8 +1516,8 @@ function backupCSV(){
   const push=(...c)=>rows.push(c.map(q).join(','));
   const sec=t=>{ rows.push(''); push('### '+t) };
   push('نسخة احتياطية — أنوثه','القسم: '+B,'التاريخ: '+dStr());
-  sec('المبيعات'); push('التاريخ','الوصف','النوع','الكمية','السعر','الإجمالي','العميل','ملاحظات');
-  (DATA.sales||[]).forEach(s=>push(s.dateStr,s.desc,s.type==='cash'?'نقدي':s.type==='credit'?'آجل':'مرتجع',s.qty,s.price,s.amount,s.client||'',s.note||''));
+  sec('المبيعات'); push('التاريخ','الوصف','النوع','طريقة الدفع','الكمية','السعر','الإجمالي','العميل','ملاحظات');
+  (DATA.sales||[]).forEach(s=>push(s.dateStr,s.desc,s.type==='cash'?'مدفوع':s.type==='credit'?'آجل':'مرتجع',s.type==='credit'?'':payLabel(s.pay),s.qty,s.price,s.amount,s.client||'',s.note||''));
   sec('المخزون'); push('الكود','الصنف','الفئة','السعر','الكمية المتاحة');
   allP().forEach(p=>push(codeOf(p),p.name,p.cat,p.price,(DATA.stock||{})[p.id]||0));
   sec('الحسابات — قيود'); push('التاريخ','الوصف','النوع','المبلغ');
