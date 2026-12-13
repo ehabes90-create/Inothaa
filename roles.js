@@ -7,7 +7,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v7';
+const APP_VER = 'v9';
 let LOGIN_PICK = 'owner';
 function showVer(){
   const v = el('ver'); if(v) v.textContent = APP_VER;
@@ -38,7 +38,11 @@ async function loadRole(u){
   let mine = null, mineErr = null;
   try{ mine = (await db.ref('roles/'+u.uid).once('value')).val() }
   catch(e){ mineErr = e }
-  if(mine && mine.role) return { role: mine.role==='owner'?'owner':'employee', name:mine.name||'', username:mine.username||'', uid:u.uid };
+  if(mine && mine.role){
+    const role = mine.role==='owner' ? 'owner' : 'employee';
+    if(role==='employee' && mine.disabled === true) return { role:'disabled', name:mine.name||'', username:mine.username||'', uid:u.uid };
+    return { role: role, name:mine.name||'', username:mine.username||'', uid:u.uid };
+  }
 
   // 2) whole node: adopt by email, bootstrap, or refuse
   let all = null, allErr = null;
@@ -233,6 +237,55 @@ function downloadAccounts(rows){
   setTimeout(function(){ URL.revokeObjectURL(a.href) }, 4000);
 }
 
+async function editStaffName(uid, cur){
+  if(ROLE.role!=='owner') return;
+  const v = prompt('الاسم الجديد', cur || '');
+  if(v === null) return;
+  const name = v.trim();
+  if(!name){ toast('الاسم فاضي','r'); return }
+  try{ await db.ref('roles/'+uid+'/name').set(name); toast('✅ اتغير الاسم'); renderStaff() }
+  catch(e){ toast('مش قادر أعدّل ('+((e&&e.code)||'')+')','r') }
+}
+async function toggleStaff(uid, disabled, name){
+  if(ROLE.role!=='owner') return;
+  if(disabled && !confirm('إيقاف حساب ' + name + '؟ مش هيقدر يدخل التطبيق.')) return;
+  try{
+    await db.ref('roles/'+uid+'/disabled').set(disabled ? true : null);
+    if(disabled) await db.ref('roles/'+uid+'/disabledAt').set(Date.now());
+    toast(disabled ? '⏸️ الحساب اتوقف' : '▶️ الحساب رجع شغال');
+    renderStaff();
+  }catch(e){ toast('مش قادر ('+((e&&e.code)||'')+')','r') }
+}
+async function replaceStaffLogin(uid, oldUser, name, role){
+  if(ROLE.role!=='owner') return;
+  if(!confirm('تغيير كلمة سر ' + name + '؟\n\nمش بنقدر نغيّر كلمة سر حساب موجود من المتصفح، فبنعمله دخول جديد بنفس الصلاحية وبنوقف القديم.')) return;
+  const v = prompt('اسم الدخول الجديد', oldUser + '2');
+  if(v === null) return;
+  const user = (v||'').trim().toLowerCase();
+  if(!/^[a-z0-9._-]{3,20}$/.test(user)){ toast('اسم الدخول حروف إنجليزي أو أرقام، من ٣ لـ ٢٠','r'); return }
+  const pass = genPass();
+  const email = roleEmail(user);
+  let newUid = null;
+  try{
+    newUid = await createUserAccount(email, pass);
+  }catch(e){
+    const c = (e&&e.code)||'';
+    toast(/email-already-in-use/.test(c) ? 'اسم الدخول ده مستخدم — جرّب غيره' : ('مش قادر ('+c+')'),'r');
+    return;
+  }
+  try{
+    await db.ref('roles/'+newUid).set({ name:name, username:user, role:role, email:email, created:Date.now(), replaced:oldUser });
+    await db.ref('roles/'+uid).update({ disabled:true, disabledAt:Date.now(), replacedBy:user });
+  }catch(e){ toast('اتعمل الدخول بس الصلاحية مش اتسجلت ('+((e&&e.code)||'')+')','r') }
+  const box = el('newacct');
+  if(box) box.innerHTML = '<div class="newacct"><div class="na-t">✅ دخول جديد لـ ' + name + ' — دي المرة الوحيدة اللي بتظهر فيها</div>' +
+    '<div class="na-r"><span>اسم الدخول</span><b>' + user + '</b></div>' +
+    '<div class="na-r"><span>كلمة السر</span><b>' + pass + '</b></div>' +
+    '<div class="na-r"><span>الصلاحية</span><b>' + (role==='owner'?'مالك':'موظف') + '</b></div>' +
+    '<div class="na-h">الدخول القديم (' + oldUser + ') اتوقف. سلّم البيانات دي للموظف.</div></div>';
+  renderStaff();
+}
+
 async function renderStaff(){
   const box = el('staff-list'); if(!box) return;
   if(ROLE.role !== 'owner'){ box.innerHTML = ''; return }
@@ -248,7 +301,10 @@ async function renderStaff(){
     const emps = rows.length - owners;
     box.innerHTML = `<div class="ps" style="margin-bottom:.4rem">${owners} مالك · ${emps} موظف</div>` +
       rows.map(([uid,r]) => `<div class="srow"><div class="sico">${r.role==='owner'?'👑':'👤'}</div>
-        <div class="sin"><div class="snm">${r.name||r.username||'—'}</div><div class="sus">${r.username||''}</div></div>
-        <div class="schip ${r.role==='owner'?'schip-o':'schip-e'}">${r.role==='owner'?'مالك':'موظف'}</div></div>`).join('');
+        <div class="sin"><div class="snm">${r.name||r.username||'—'}${r.disabled?' <span style="color:#9C4A3A;font-size:.7rem">(موقوف)</span>':''}</div><div class="sus">${r.username||''}</div></div>
+        <div class="schip ${r.role==='owner'?'schip-o':'schip-e'}">${r.role==='owner'?'مالك':'موظف'}</div>
+        <button class="sq" title="تعديل الاسم" onclick="editStaffName('${uid}',${JSON.stringify(r.name||'').replace(/"/g,'&quot;')})">✏️</button>
+        <button class="sq" title="كلمة سر جديدة" onclick="replaceStaffLogin('${uid}','${r.username||''}',${JSON.stringify(r.name||'').replace(/"/g,'&quot;')},'${r.role==='owner'?'owner':'employee'}')">🔄</button>
+        <button class="sq" title="${r.disabled?'تشغيل':'إيقاف'}" onclick="toggleStaff('${uid}',${r.disabled?'false':'true'},${JSON.stringify(r.name||'').replace(/"/g,'&quot;')})">${r.disabled?'▶️':'⏸️'}</button></div>`).join('');
   }catch(e){ box.innerHTML = '<div class="ps">مش قادر أقرأ الحسابات</div>' }
 }
