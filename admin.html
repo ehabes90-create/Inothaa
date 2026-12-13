@@ -948,7 +948,7 @@ async function openScan(mode){
   el('scan-ov').style.display='flex';
   el('scan-msg').textContent = scanMode==='stock' ? 'امسح كود الصنف لتعديل الكمية' : scanMode==='sale' ? 'امسح الأكواد — كل مسحة بتزود القطعة' : 'امسح كود الصنف';
   el('scan-manual').value='';
-  renderScanList();
+  renderScanLines();
   if(!SCAN.bd && !window.jsQR){ el('scan-msg').textContent='قارئ الكود مش محمّل — اكتب الكود تحت'; return }
   try{
     scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
