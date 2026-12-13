@@ -248,11 +248,13 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .scan-in button{padding:.7rem 1rem;border-radius:10px;background:var(--coral,#E0897C);color:#3A1812;font-weight:700;font-size:.85rem;border:none}
 #scan-close{position:absolute;top:.6rem;left:.6rem;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.94);color:var(--t1,#2A2118);font-size:1.1rem;z-index:5;border:none;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .scan-lines{background:var(--primary-t,#E2EFE9);border:1px solid #BFDCCE;border-radius:var(--r2,12px);padding:.6rem;margin-bottom:.8rem}
-.scan-line{display:flex;align-items:center;gap:.3rem;font-size:.78rem;padding:.35rem 0;border-bottom:1px dashed #C3DCD1}
+.scan-line{display:flex;flex-direction:column;gap:.25rem;font-size:.78rem;padding:.4rem 0;border-bottom:1px dashed #C3DCD1}
 .scan-line:last-child{border:none}
-.scan-line .n{flex:1 1 auto;min-width:0;font-weight:700;color:var(--t1,#2A2118);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scan-line .slt{display:flex;align-items:baseline;justify-content:space-between;gap:.4rem;min-width:0}
+.scan-line .n{min-width:0;font-weight:700;color:var(--t1,#2A2118);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scan-line .c{flex:0 0 auto;font-size:.66rem;color:var(--t2,#6B6153);font-family:monospace;direction:ltr}
-.scan-line .p{flex:0 0 auto;font-weight:700;color:var(--primary,#0E5F4A);white-space:nowrap;font-variant-numeric:tabular-nums}
+.scan-line .slb{display:flex;align-items:center;gap:.4rem}
+.scan-line .p{margin-inline-start:auto;font-weight:700;color:var(--primary,#0E5F4A);white-space:nowrap;font-variant-numeric:tabular-nums}
 .sq{flex:0 0 auto;width:28px;height:28px;border-radius:8px;background:var(--card,#fff);border:1px solid var(--b2,#D6C9B4);font-weight:700;color:var(--t1,#2A2118)}
 .code-tag{font-size:.62rem;color:var(--t2);font-family:monospace;direction:ltr;letter-spacing:.5px}
 @media print{#fab-scan,#scan-ov,.bnav,.topbar{display:none!important}}
@@ -1027,9 +1029,9 @@ function scanLinesHTML(){
   const items=scanCartItems();
   if(!items.length) return '';
   return `<div class="scan-lines"><div class="ctitle" style="margin-bottom:.4rem">📷 القطع الممسوحة (${items.reduce((a,x)=>a+x.q,0)})</div>` +
-    items.map(x=>`<div class="scan-line"><span class="n">${x.p.emoji} ${x.p.name}</span><span class="c">${codeOf(x.p)}</span>
-      <button class="sq" onclick="scanStep('${x.p.id}',-1)">−</button><b>${x.q}</b><button class="sq" onclick="scanStep('${x.p.id}',1)">+</button>
-      <span class="p">${fmt(x.p.price*x.q)}</span></div>`).join('') +
+    items.map(x=>`<div class="scan-line"><div class="slt"><span class="n">${x.p.emoji} ${x.p.name}</span><span class="c">${codeOf(x.p)}</span></div>
+      <div class="slb"><button class="sq" onclick="scanStep('${x.p.id}',-1)">−</button><b style="min-width:1.2em;text-align:center">${x.q}</b><button class="sq" onclick="scanStep('${x.p.id}',1)">+</button>
+      <span class="p">${fmt(x.p.price*x.q)} ج</span></div></div>`).join('') +
     `<div style="display:flex;justify-content:space-between;gap:.5rem;padding-top:.5rem;font-weight:700"><span>الإجمالي</span><span style="color:var(--primary);white-space:nowrap;font-variant-numeric:tabular-nums">${fmt(scanTotal())} ج</span></div></div>`;
 }
 function renderScanLines(){
