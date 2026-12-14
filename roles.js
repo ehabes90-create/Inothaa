@@ -8,7 +8,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v20';
+const APP_VER = 'v21';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -163,6 +163,9 @@ const BULK_SPEC = (function(){
   return list;
 })();
 
+function stashGet(u){
+  try{ const m = JSON.parse(localStorage.getItem('roles_stash')||'{}'); return m[String(u||'').toLowerCase()] || null }catch(e){ return null }
+}
 function genPass(){
   const A = 'abcdefghjkmnpqrstuvwxyz', B = 'ABCDEFGHJKLMNPQRSTUVWXYZ', N = '23456789', S = '!@#$%';
   const all = A+B+N+S, out = [];
@@ -176,7 +179,7 @@ function genPass(){
 async function bulkCreate(){
   if(ROLE.role !== 'owner'){ toast('الصفحة دي للمالك بس','r'); return }
   const btn = el('bulk-btn'), prog = el('bulk-prog'), out = el('bulk-out');
-  if(!confirm('هيتعمل ١٣ حساب (٣ ملاك + ١٠ موظفين). الأسماء اللي موجودة هتتخطى. نكمل؟')) return;
+  if(!confirm('هيتعمل ' + BULK_SPEC.length + ' حساب موظفين. الأسماء اللي موجودة هتتخطى. نكمل؟')) return;
   btn.disabled = true; const label = btn.textContent; btn.textContent = '...';
   out.innerHTML = '';
   const made = [], skipped = [], orphan = [];
@@ -197,7 +200,18 @@ async function bulkCreate(){
         try{ await sec.auth().signOut() }catch(e){}
       }catch(e){
         const c = (e && e.code) || '';
-        skipped.push({ name:p.name, username:p.username, why: /email-already-in-use/.test(c) ? 'الاسم موجود بالفعل' : (/operation-not-allowed/.test(c) ? 'تسجيل الإيميل مقفول في المشروع' : (c||'خطأ')) });
+        if(/email-already-in-use/.test(c)){
+          const st = stashGet(p.username);
+          if(st && st.uid){
+            try{
+              await db.ref('roles/'+st.uid).set({ name:p.name, username:p.username, role:p.role, email:email, created:Date.now() });
+              made.push({ name:p.name, username:p.username, pass:'', role:p.role, reused:true });
+            }catch(e2){ orphan.push({ name:p.name, username:p.username, uid:st.uid, why:((e2&&e2.code)||'خطأ') }) }
+            try{ await sec.auth().signOut() }catch(e3){}
+            continue;
+          }
+        }
+        skipped.push({ name:p.name, username:p.username, why: /email-already-in-use/.test(c) ? 'الاسم موجود بالفعل — ومفيش خريطة محفوظة على الجهاز ده' : (/operation-not-allowed/.test(c) ? 'تسجيل الإيميل مقفول في المشروع' : (c||'خطأ')) });
         try{ await sec.auth().signOut() }catch(e2){}
         continue;
       }
@@ -216,7 +230,7 @@ async function bulkCreate(){
   }
   if(prog) prog.textContent = '✅ اتعمل ' + made.length + ' حساب · اتخطى ' + skipped.length + (orphan.length ? ' · ناقص صلاحية ' + orphan.length : '');
   if(out){
-    const rows = made.map(m => '<div class="na-r"><span>' + (m.role==='owner'?'👑':'👤') + ' ' + m.name + '</span><b>' + m.username + ' / ' + m.pass + '</b></div>').join('');
+    const rows = made.map(m => '<div class="na-r"><span>' + (m.role==='owner'?'👑':'👤') + ' ' + m.name + '</span><b>' + m.username + (m.reused ? ' / 🔑 نفس كلمة السر القديمة' : ' / ' + m.pass) + '</b></div>').join('');
     const skipRows = skipped.map(s2 => '<div class="na-r"><span>' + s2.name + ' (' + s2.username + ')</span><b style="font-family:inherit">' + s2.why + '</b></div>').join('');
     const orphanRows = orphan.map(o => '<div class="na-r"><span>' + o.name + ' (' + o.username + ')</span><b style="font-family:inherit">' + o.why + ' — ' + o.uid + '</b></div>').join('');
     out.innerHTML = '<div class="newacct"><div class="na-t">✅ الحسابات اللي اتعملت — دي المرة الوحيدة اللي بتظهر فيها</div>' + (rows||'<div class="na-r">مفيش</div>') +
@@ -282,11 +296,22 @@ function myUid(){
     return (u && u.uid) || (ROLE && ROLE.uid) || '';
   }catch(e){ return (ROLE && ROLE.uid) || '' }
 }
+function myEmail(){
+  try{
+    const u = (window.firebase && firebase.auth) ? firebase.auth().currentUser : null;
+    return (u && u.email) || '';
+  }catch(e){ return '' }
+}
 function showUid(){
   const f = el('uid-val'); if(!f) return;
   const uid = myUid();
   f.value = uid || 'مش مسجل دخول';
   f.dataset.uid = uid || '';
+  const who = el('uid-who');
+  if(who){
+    const em = myEmail();
+    who.textContent = em ? ('الحساب الحالي: ' + em + (isOwnerEmail(em) ? ' ✅' : ' ⚠️ مش إيميل المالك')) : '';
+  }
 }
 function copyUid(){
   const f = el('uid-val');
@@ -305,15 +330,50 @@ function copyUid(){
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(uid).then(done).catch(fallback);
   else fallback();
 }
+async function roleDiag(){
+  // بيقول بالظبط الجلسة دي إيه، عشان لو الصلاحية رفضت نعرف السبب
+  let email='', claim='؟', read='؟', mine='؟', uid='';
+  try{ const u=firebase.auth().currentUser; email=(u&&u.email)||''; uid=(u&&u.uid)||'' }catch(e){}
+  try{ const t=await firebase.auth().currentUser.getIdTokenResult(); claim = (t && t.claims && t.claims.email) ? 'أيوه' : 'لأ' }catch(e){ claim='؟' }
+  try{ const s=await db.ref('roles').once('value'); read = s.val() ? 'مفتوحة' : 'فاضية' }catch(e){ read='مرفوضة' }
+  if(uid){
+    try{ const s=await db.ref('roles/'+uid).once('value'); const v=s.val(); mine = v ? String(v.role||'؟') : 'مفيش' }catch(e){ mine='مرفوض' }
+  }
+  return 'الحساب: '+(email||'؟')+(isOwnerEmail(email)?' (إيميل المالك)':' (مش إيميل المالك)')
+    + '\nإيميل في التوكن: '+claim
+    + '\nقراءة قائمة الصلاحيات: '+read
+    + '\nسجل صلاحيتك: '+mine;
+}
 async function wipeRoles(){
   if(!ROLE || ROLE.role !== 'owner'){ toast('مش مسموح','r'); return }
   if(!confirm('هتمسح كل صلاحيات الحسابات من قاعدة البيانات.\n\nالحسابات نفسها مش هتتمسح، بس مش هتعدل تدخل التطبيق لحد ما تعمل «إنشاء كل الحسابات» تاني.\n\nنكمّل؟')) return;
   if(!confirm('تأكيد أخير: امسح قائمة الحسابات؟')) return;
+  // ٠) نحفظ اسم الدخول ← uid قبل أي مسح، عشان «إنشاء كل الحسابات» يرجّع نفس الحسابات
+  try{
+    const s0 = await db.ref('roles').once('value'); const v0 = s0.val() || {}; const map = {};
+    Object.keys(v0).forEach(k => { const r = v0[k] || {}; if(r.username) map[String(r.username).toLowerCase()] = { uid:k, role:r.role||'employee', name:r.name||'', email:r.email||'' } });
+    try{ localStorage.setItem('roles_stash', JSON.stringify(map)) }catch(e){}
+  }catch(e){}
+  // ١) نحاول نمسح النود كلها مرة واحدة
+  let nodeErr = null;
   try{
     await db.ref('roles').remove();
     toast('🧹 القايمة اتمسحت — اعمل «إنشاء كل الحسابات» دلوقتي','g');
     renderStaff();
-  }catch(e){ toast('مش قادر أمسح ('+((e&&e.code)||'')+')','r') }
+    return;
+  }catch(e){ nodeErr = e }
+  // ٢) لو مرفوض، نمسح سجل سجل
+  let keys = [];
+  try{ const s = await db.ref('roles').once('value'); keys = Object.keys(s.val()||{}) }catch(e){ keys = [] }
+  let ok = 0, no = 0;
+  for(const k of keys){
+    try{ await db.ref('roles/'+k).remove(); ok++ }catch(e){ no++ }
+  }
+  if(ok && !no){ toast('🧹 اتمسح '+ok+' حساب — اعمل «إنشاء كل الحسابات» دلوقتي','g'); renderStaff(); return }
+  if(ok && no){ toast('اتمسح '+ok+' وفاضل '+no+' مرفوضين','r'); renderStaff(); return }
+  // ٣) مفيش حاجة نفعِت: نقول السبب
+  alert('مش قادر أمسح قائمة الحسابات.\n\n' + await roleDiag()
+    + '\n\nالخطأ من فايربيز: ' + ((nodeErr && nodeErr.code) || 'PERMISSION_DENIED'));
 }
 
 async function renderStaff(){
