@@ -1612,6 +1612,7 @@ function rtHint(){
   h.innerHTML=`<span>المخزون: ${fmt(cur)}${q>0?' ← '+fmt(after):''}${p?' · سعر القطعة '+fmt(p.price)+' ج':''}</span><br><span style="font-size:.8rem">${mtxt}</span>`;
 }
 function openReturn(){
+  closeReturn();
   const prods=allP();
   if(!prods.length){ toast('مفيش أصناف في المخزون','r'); return }
   const open=openObligs();
@@ -1926,4 +1927,4 @@ function shareLabelsPdf(){
 
 </script>
 </body>
-  </html>
+</html>
