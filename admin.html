@@ -342,7 +342,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v21</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v22</div>
   </div>
 </div>
 
@@ -609,7 +609,13 @@ window.addEventListener('load', function() {
     s2.onload = function() {
       const s3 = document.createElement('script');
       s3.src = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js';
-      s3.onload = function() { initFirebase(); };
+      s3.onload = function() {
+        const s4 = document.createElement('script');
+        s4.src = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check-compat.js';
+        s4.onload = function() { initFirebase(); };
+        s4.onerror = function() { initFirebase(); };
+        document.head.appendChild(s4);
+      };
       document.head.appendChild(s3);
     };
     document.head.appendChild(s2);
@@ -798,6 +804,15 @@ function initFirebase() {
   try {
     if (firebase.apps.length) return;
     firebase.initializeApp(firebaseConfig);
+    // App Check: التوكن بيتبعت مع كل طلب. بنستنى أول توكن قبل أي قراءة من قاعدة البيانات.
+    // مفيش حاجة بتتقفل غير لما «Enforce» يتفتح في الكونسول.
+    try{
+      if(firebase.appCheck){
+        const ac = firebase.appCheck();
+        window.APPCHECK = { getToken: f => ac.getToken(!!f) };
+        window.APPCHECK_READY = ac.activate('6LdIqUcuAAAAAP-UUooAql6ykqaFq6_8WhWrddAo', true).then(() => ac.getToken(false)).catch(() => null);
+      }
+    }catch(e){ console.warn('AppCheck init', e && e.code); }
     // الجلسة تفضل محفوظة على الجهاز (LOCAL) — مش بيتسجل خروج بين كل فتحة والتانية
     try{
       const P = (firebase.auth.Auth && firebase.auth.Auth.Persistence) ? firebase.auth.Auth.Persistence : { LOCAL:'local' };
@@ -827,6 +842,8 @@ function wireAuth(){
     el('le').value = getEmail();
     firebase.auth().onAuthStateChanged(async function(u){
       if(u){
+        // نستنى توكن App Check قبل أول قراءة، عشان أول فتحة ما تفشلش لما الفرض يتفتح
+        try{ await (window.APPCHECK_READY || Promise.resolve(null)) }catch(e){}
         const r = await loadRole(u);
         if(!r || r.role === 'disabled' || r.role === 'blocked'){
           el('lerr').textContent = (r && r.role === 'disabled')
@@ -1955,4 +1972,4 @@ function shareLabelsPdf(){
 
 </script>
 </body>
-  </html>
+</html>
