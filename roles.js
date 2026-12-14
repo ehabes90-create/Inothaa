@@ -8,7 +8,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v23';
+const APP_VER = 'v24';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -19,7 +19,7 @@ function pickLoginRole(r){
   const o = el('lr-owner'), e = el('lr-employee'), l = el('le-lbl'), f = el('le');
   if(o) o.className = 'lr-btn' + (r==='owner'?' sel':'');
   if(e) e.className = 'lr-btn' + (r==='employee'?' sel':'');
-  if(l) l.textContent = r==='owner' ? '📧 إيميل المالك' : '👤 اسم الدخول';
+  if(l) l.textContent = r==='owner' ? '📧 إيميل مالك' : '👤 اسم الدخول';
   if(f) f.placeholder = r==='owner' ? 'name@example.com' : 'ahmed';
 }
 function roleEmail(u){
@@ -27,7 +27,7 @@ function roleEmail(u){
   if(!u) return '';
   return u.indexOf('@') > -1 ? u : u.replace(/\s+/g,'') + STAFF_DOMAIN;
 }
-const OWNER_EMAILS = ['ehab_es90@yahoo.com'];
+const OWNER_EMAILS = ['ehab_es90@yahoo.com','ahmed@anotha.invalid','mohamed@anotha.invalid'];
 const isOwnerEmail = e => OWNER_EMAILS.indexOf(String(e||'').trim().toLowerCase()) > -1;
 // حساب مالوش سجل صلاحية: بيوقف عند شاشة «مش مسموح»، مش بيدخل كمالك
 const blockedRole = u => ({ role:'blocked', name:((u&&u.email)||'').split('@')[0], username:'', uid:(u&&u.uid)||'' });
@@ -44,6 +44,8 @@ async function loadRole(u){
   try{ mine = (await db.ref('roles/'+u.uid).once('value')).val() }
   catch(e){ mineErr = e }
   if(mine && mine.role){
+    // إيميلات الملاك بتاخد صلاحية كاملة مهما كان سجلها في الداتابيز (حتى لو مكتوب موظف)
+    if(isOwnerEmail(email)) return { role:'owner', name:mine.name||'', username:mine.username||'', uid:u.uid };
     const role = mine.role==='owner' ? 'owner' : 'employee';
     if(role==='employee' && mine.disabled === true) return { role:'disabled', name:mine.name||'', username:mine.username||'', uid:u.uid };
     return { role: role, name:mine.name||'', username:mine.username||'', uid:u.uid };
@@ -73,7 +75,7 @@ async function loadRole(u){
   if(matchKey){
     const rec = Object.assign({}, all[matchKey]);
     try{ await db.ref('roles/'+u.uid).set(rec) }catch(e){ console.warn('ROLE adopt write blocked:', e && e.code) }
-    return { role: rec.role==='owner'?'owner':'employee', name:rec.name||'', username:rec.username||'', uid:u.uid };
+    return { role: isOwnerEmail(email) ? 'owner' : (rec.role==='owner'?'owner':'employee'), name:rec.name||'', username:rec.username||'', uid:u.uid };
   }
   // the shop owner's email always gets owner
   if(OWNER_EMAILS.indexOf(email) > -1){
