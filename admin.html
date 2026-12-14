@@ -342,7 +342,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v22</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v23</div>
   </div>
 </div>
 
@@ -810,7 +810,7 @@ function initFirebase() {
       if(firebase.appCheck){
         const ac = firebase.appCheck();
         window.APPCHECK = { getToken: f => ac.getToken(!!f) };
-        window.APPCHECK_READY = ac.activate('6LdIqUcuAAAAAP-UUooAql6ykqaFq6_8WhWrddAo', true).then(() => ac.getToken(false)).catch(() => null);
+        window.APPCHECK_READY = ac.activate(new firebase.appCheck.ReCaptchaEnterpriseProvider('6Lf1mUcuAAAAAHKWvMf-Q6edmsRFupk_51re8D3L'), true).then(() => ac.getToken(false)).catch(() => null);
       }
     }catch(e){ console.warn('AppCheck init', e && e.code); }
     // الجلسة تفضل محفوظة على الجهاز (LOCAL) — مش بيتسجل خروج بين كل فتحة والتانية
