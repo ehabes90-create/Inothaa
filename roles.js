@@ -8,7 +8,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v26';
+const APP_VER = 'v27';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -396,6 +396,15 @@ async function wipeRoles(){
 
 // في القايمة: إيميل مالك بيتقري مالك حتى لو سجله لسه مكتوب موظف
 const isOwnerRow = r => !!r && (r.role === 'owner' || isOwnerEmail(r.email || ''));
+// أي سجل إيميله إيميل مالك ولسه مكتوب موظف: بنكتب فيه owner مرة واحدة، وبعد كده مفيش كتابة
+async function reconcileOwnerRecords(rows){
+  for(const [uid, r] of rows){
+    if(!r || r.role === 'owner') continue;
+    if(!isOwnerEmail(r.email || '')) continue;
+    try{ await db.ref('roles/'+uid+'/role').set('owner') }
+    catch(e){ console.warn('owner reconcile blocked', e && e.code) }
+  }
+}
 async function renderStaff(){
   const box = el('staff-list'); if(!box) return;
   if(ROLE.role !== 'owner'){ box.innerHTML = ''; return }
@@ -416,5 +425,7 @@ async function renderStaff(){
         <button class="sq" title="تعديل الاسم" data-uid="${escH(uid)}" data-nm="${escH(r.name||'')}" onclick="editStaffName(this.dataset.uid,this.dataset.nm)">✏️</button>
         <button class="sq" title="كلمة سر جديدة" data-uid="${escH(uid)}" data-un="${escH(r.username||'')}" data-nm="${escH(r.name||'')}" data-rl="${r.role==='owner'?'owner':'employee'}" onclick="replaceStaffLogin(this.dataset.uid,this.dataset.un,this.dataset.nm,this.dataset.rl)">🔄</button>
         <button class="sq" title="${r.disabled?'تشغيل':'إيقاف'}" data-uid="${escH(uid)}" data-d="${r.disabled?'false':'true'}" data-nm="${escH(r.name||'')}" onclick="toggleStaff(this.dataset.uid,this.dataset.d==='true',this.dataset.nm)">${r.disabled?'▶️':'⏸️'}</button></div>`).join('');
+    // تصليح هادي: إيميلات الملاك اللي سجلها لسه موظف بتتكتب owner مرة واحدة
+    reconcileOwnerRecords(rows).catch(function(){});
   }catch(e){ box.innerHTML = '<div class="ps">مش قادر أقرأ الحسابات</div>' }
 }
