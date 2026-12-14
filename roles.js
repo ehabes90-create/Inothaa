@@ -8,7 +8,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v24';
+const APP_VER = 'v25';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -29,6 +29,15 @@ function roleEmail(u){
 }
 const OWNER_EMAILS = ['ehab_es90@yahoo.com','ahmed@anotha.invalid','mohamed@anotha.invalid'];
 const isOwnerEmail = e => OWNER_EMAILS.indexOf(String(e||'').trim().toLowerCase()) > -1;
+// إيميل مالك وسجله لسه مكتوب موظف: بنصلّح سجله لوحده أول ما يفتح التطبيق
+function healOwnerRecord(uid, cur){
+  try{
+    if(!uid) return;
+    if(cur && cur.role === 'owner') return;
+    const r = db.ref('roles/'+uid+'/role').set('owner');
+    if(r && r.catch) r.catch(function(){});
+  }catch(e){}
+}
 // حساب مالوش سجل صلاحية: بيوقف عند شاشة «مش مسموح»، مش بيدخل كمالك
 const blockedRole = u => ({ role:'blocked', name:((u&&u.email)||'').split('@')[0], username:'', uid:(u&&u.uid)||'' });
 async function loadRole(u){
@@ -45,7 +54,10 @@ async function loadRole(u){
   catch(e){ mineErr = e }
   if(mine && mine.role){
     // إيميلات الملاك بتاخد صلاحية كاملة مهما كان سجلها في الداتابيز (حتى لو مكتوب موظف)
-    if(isOwnerEmail(email)) return { role:'owner', name:mine.name||'', username:mine.username||'', uid:u.uid };
+    if(isOwnerEmail(email)){
+      if(mine.role !== 'owner') healOwnerRecord(u.uid, mine);
+      return { role:'owner', name:mine.name||'', username:mine.username||'', uid:u.uid };
+    }
     const role = mine.role==='owner' ? 'owner' : 'employee';
     if(role==='employee' && mine.disabled === true) return { role:'disabled', name:mine.name||'', username:mine.username||'', uid:u.uid };
     return { role: role, name:mine.name||'', username:mine.username||'', uid:u.uid };
@@ -75,7 +87,11 @@ async function loadRole(u){
   if(matchKey){
     const rec = Object.assign({}, all[matchKey]);
     try{ await db.ref('roles/'+u.uid).set(rec) }catch(e){ console.warn('ROLE adopt write blocked:', e && e.code) }
-    return { role: isOwnerEmail(email) ? 'owner' : (rec.role==='owner'?'owner':'employee'), name:rec.name||'', username:rec.username||'', uid:u.uid };
+    if(isOwnerEmail(email)){
+      if(rec.role !== 'owner') healOwnerRecord(u.uid, rec);
+      return { role:'owner', name:rec.name||'', username:rec.username||'', uid:u.uid };
+    }
+    return { role: rec.role==='owner'?'owner':'employee', name:rec.name||'', username:rec.username||'', uid:u.uid };
   }
   // the shop owner's email always gets owner
   if(OWNER_EMAILS.indexOf(email) > -1){
