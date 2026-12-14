@@ -7,7 +7,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v17';
+const APP_VER = 'v18';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -216,29 +216,9 @@ async function bulkCreate(){
     out.innerHTML = '<div class="newacct"><div class="na-t">✅ الحسابات اللي اتعملت — دي المرة الوحيدة اللي بتظهر فيها</div>' + (rows||'<div class="na-r">مفيش</div>') +
       (skipped.length ? '<div class="na-t" style="margin-top:.6rem">⏭️ اللي اتخطى</div>' + skipRows : '') +
       (orphan.length ? '<div class="na-t" style="margin-top:.6rem">⚠️ حساب اتعمل بس صلاحيته مش اتسجلت — قولهولي</div>' + orphanRows : '') +
-      '<div class="na-h">صوّر الشاشة دي أو نزّل الملف تحت قبل ما تقفل الصفحة.</div></div>';
-    if(made.length){
-      const dl = document.createElement('button');
-      dl.className = 'btn btn-out'; dl.style.marginTop = '.6rem'; dl.textContent = '⬇️ نزّل القايمة (CSV)';
-      dl.onclick = function(){ downloadAccounts(made) };
-      out.appendChild(dl);
-    }
+      '<div class="na-h">كلمات السر دي مش محفوظة في أي مكان — لو قفلت الصفحة مش هتظهر تاني. صوّر الشاشة أو اكتبها دلوقتي.</div></div>';
   }
   renderStaff();
-}
-
-function downloadAccounts(rows){
-  const head = 'الاسم,اسم الدخول,كلمة السر,الصلاحية\n';
-  const body = rows.map(r => [r.name, r.username, r.pass, r.role==='owner'?'مالك':'موظف'].join(',')).join('\n');
-  const blob = new Blob(['\ufeff'+head+body], {type:'text/csv;charset=utf-8'});
-  const name = 'anotha-accounts-' + new Date().toISOString().slice(0,10) + '.csv';
-  // على الآيفون الملف بيتحفظ عن طريق المشاركة، وعلى أندرويد/الكمبيوتر بينزل عادي
-  if(typeof saveFileIosAware === 'function'){ saveFileIosAware(blob, name, 'نزلت القايمة'); return }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(function(){ URL.revokeObjectURL(a.href) }, 4000);
 }
 
 async function editStaffName(uid, cur){
