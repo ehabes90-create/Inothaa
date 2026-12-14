@@ -342,7 +342,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v19</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v20</div>
   </div>
 </div>
 
@@ -511,6 +511,19 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
       <div class="ctitle">👥 الموظفين والحسابات</div>
       <div class="ps" style="margin-bottom:.6rem">أضف موظفين يبيعوا ويعدّلوا المخزون من غير ما يشوفوا الحسابات أو الأرباح.</div>
       <button class="btn btn-out" onclick="goPage('pg-staff')">👥 إدارة الموظفين</button>
+    </div>
+    <div class="card" style="margin-top:.7rem" data-owner-only>
+      <div class="ctitle">🆔 رقم حسابك (UID)</div>
+      <div class="ps" style="margin-bottom:.6rem">ده رقم حسابك في Firebase. مش كلمة سر — تقدر تبعته عادي.</div>
+      <div style="display:flex;gap:.4rem;align-items:center">
+        <input class="fi" id="uid-val" readonly value="" dir="ltr" style="font-family:monospace;font-size:.78rem;text-align:left">
+        <button class="btn btn-out" style="width:auto;padding:.5rem .8rem;min-height:0;white-space:nowrap;font-size:.8rem" onclick="copyUid()">📋 نسخ</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:.7rem" data-owner-only>
+      <div class="ctitle">🧹 مسح قائمة الحسابات</div>
+      <div class="ps" style="margin-bottom:.6rem">بيمسح كل صلاحيات الحسابات من قاعدة البيانات. الحسابات نفسها مش بتتمسح، بس مش هتعدل تدخل التطبيق لحد ما تعمل «إنشاء كل الحسابات» تاني.</div>
+      <button class="btn btn-red" onclick="wipeRoles()">🗑️ مسح قائمة الحسابات</button>
     </div>
     <div class="card" style="margin-top:.7rem">
       <div class="ctitle">تغيير كلمة المرور</div>
@@ -1000,7 +1013,7 @@ function chgPass(){const p=el('pn').value||'';if(p.length<8){toast('كلمة ا�
 //  NAV
 // ══════════════════════════════════════════
 const navMap={'pg-dash':'nb-dash','pg-sales':'nb-sales','pg-stock':'nb-stock','pg-acc':'nb-acc','pg-orders':'nb-orders','pg-set':'nb-set'};
-const rendMap={'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>renderStock(),'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff()};
+const rendMap={'pg-set':()=>showUid(),'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>renderStock(),'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff()};
 function goPage(id){if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]()}
 setTimeout(()=>{ if(!DATA_READY){ DATA_READY=true; try{ renderDash(); renderSales(); }catch(e){} } }, 7000);
 function initApp(){const d=new Date();el('tdate').textContent=d.toLocaleDateString('ar-EG',{weekday:'short',month:'long',day:'numeric'});renderDash();checkNotifs();updateSyncBar()}
