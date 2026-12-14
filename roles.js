@@ -8,7 +8,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v25';
+const APP_VER = 'v26';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -394,6 +394,8 @@ async function wipeRoles(){
     + '\n\nالخطأ من فايربيز: ' + ((nodeErr && nodeErr.code) || 'PERMISSION_DENIED'));
 }
 
+// في القايمة: إيميل مالك بيتقري مالك حتى لو سجله لسه مكتوب موظف
+const isOwnerRow = r => !!r && (r.role === 'owner' || isOwnerEmail(r.email || ''));
 async function renderStaff(){
   const box = el('staff-list'); if(!box) return;
   if(ROLE.role !== 'owner'){ box.innerHTML = ''; return }
@@ -402,15 +404,15 @@ async function renderStaff(){
     const snap = await db.ref('roles').once('value');
     const v = snap.val() || {};
     const rows = Object.keys(v).map(k => [k, v[k]]).sort((a,b)=>{
-      const ra = a[1].role==='owner'?0:1, rb = b[1].role==='owner'?0:1;
+      const ra = isOwnerRow(a[1])?0:1, rb = isOwnerRow(b[1])?0:1;
       return ra - rb || (a[1].created||0) - (b[1].created||0);
     });
-    const owners = rows.filter(r => r[1].role==='owner').length;
+    const owners = rows.filter(r => isOwnerRow(r[1])).length;
     const emps = rows.length - owners;
     box.innerHTML = `<div class="ps" style="margin-bottom:.4rem">${owners} مالك · ${emps} موظف</div>` +
-      rows.map(([uid,r]) => `<div class="srow"><div class="sico">${r.role==='owner'?'👑':'👤'}</div>
+      rows.map(([uid,r]) => `<div class="srow"><div class="sico">${isOwnerRow(r)?'👑':'👤'}</div>
         <div class="sin"><div class="snm">${escH(r.name||r.username||'—')}${r.disabled?' <span style="color:#9C4A3A;font-size:.7rem">(موقوف)</span>':''}</div><div class="sus">${escH(r.username||'')}</div></div>
-        <div class="schip ${r.role==='owner'?'schip-o':'schip-e'}">${r.role==='owner'?'مالك':'موظف'}</div>
+        <div class="schip ${isOwnerRow(r)?'schip-o':'schip-e'}">${isOwnerRow(r)?'مالك':'موظف'}</div>
         <button class="sq" title="تعديل الاسم" data-uid="${escH(uid)}" data-nm="${escH(r.name||'')}" onclick="editStaffName(this.dataset.uid,this.dataset.nm)">✏️</button>
         <button class="sq" title="كلمة سر جديدة" data-uid="${escH(uid)}" data-un="${escH(r.username||'')}" data-nm="${escH(r.name||'')}" data-rl="${r.role==='owner'?'owner':'employee'}" onclick="replaceStaffLogin(this.dataset.uid,this.dataset.un,this.dataset.nm,this.dataset.rl)">🔄</button>
         <button class="sq" title="${r.disabled?'تشغيل':'إيقاف'}" data-uid="${escH(uid)}" data-d="${r.disabled?'false':'true'}" data-nm="${escH(r.name||'')}" onclick="toggleStaff(this.dataset.uid,this.dataset.d==='true',this.dataset.nm)">${r.disabled?'▶️':'⏸️'}</button></div>`).join('');
