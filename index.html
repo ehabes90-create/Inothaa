@@ -684,9 +684,9 @@ function renderOrders(){
     + (!orders.length
       ? `<div class="empty"><div class="eico">📦</div><h3>لا توجد طلبات بعد</h3><p>ابدئي التسوق الآن!</p><button onclick="sGoPage('sg-home')" style="margin-top:1rem;padding:.7rem 1.5rem;border-radius:30px;background:linear-gradient(135deg,var(--rose),var(--rose2));color:#fff;font-weight:700;font-size:.82rem">تسوقي الآن ←</button></div>`
       : orders.map(o=>`<div class="ord-card">
-          <div class="or-hdr"><div class="or-id">#${String(o.id||'').slice(-4)}</div><div class="spill">${slbl[o.status]||o.status}</div></div>
-          <div class="or-meta">📅 ${o.dateStr} | 👤 ${o.name} | 📞 <span class="num">${o.phone}</span><br>📍 ${o.address||'—'}${o.note?' | 📝 '+o.note:''}</div>
-          <div class="or-items">${(o.items||[]).map(i=>`${i.emoji||''} ${i.name} × ${i.qty}`).join(' · ')}</div>
+          <div class="or-hdr"><div class="or-id">#${escS(String(o.id||'').slice(-4))}</div><div class="spill">${slbl[o.status]||escS(o.status)}</div></div>
+          <div class="or-meta">📅 ${escS(o.dateStr)} | 👤 ${escS(o.name)} | 📞 <span class="num">${escS(o.phone)}</span><br>📍 ${escS(o.address||'—')}${o.note?' | 📝 '+escS(o.note):''}</div>
+          <div class="or-items">${(o.items||[]).map(i=>`${i.emoji||''} ${escS(i.name)} × ${escS(i.qty)}`).join(' · ')}</div>
           <div class="or-tot">💰 ${fmt(o.total)} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 إلكتروني'}</div>
         </div>`).join(''));
 }
