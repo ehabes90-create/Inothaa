@@ -737,7 +737,7 @@ async function initFirebase(){
     /* App Check: توكن بيتبعت مع كل طلب. بنجيب أول توكن بدري، وأول كتابة بتستناه. */
     try{
       const acm=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js');
-      const ac=acm.initializeAppCheck(app,{provider:new acm.ReCaptchaV3Provider('6LdIqUcuAAAAAP-UUooAql6ykqaFq6_8WhWrddAo'),isTokenAutoRefreshEnabled:true});
+      const ac=acm.initializeAppCheck(app,{provider:new acm.ReCaptchaEnterpriseProvider('6Lf1mUcuAAAAAHKWvMf-Q6edmsRFupk_51re8D3L'),isTokenAutoRefreshEnabled:true});
       window.APPCHECK={ getToken:f=>acm.getToken(ac,!!f) };
       window.APPCHECK_READY=acm.getToken(ac,false).catch(()=>null);
     }catch(e){ console.warn('AppCheck',e&&e.code); window.APPCHECK_READY=Promise.resolve(null); }
