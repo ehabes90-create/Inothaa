@@ -342,7 +342,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v18</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v19</div>
   </div>
 </div>
 
@@ -814,13 +814,15 @@ function wireAuth(){
     firebase.auth().onAuthStateChanged(async function(u){
       if(u){
         const r = await loadRole(u);
-        if(r && r.role === 'disabled'){
-          el('lerr').textContent = 'الحساب ده موقوف — كلّم صاحب المحل';
+        if(!r || r.role === 'disabled' || r.role === 'blocked'){
+          el('lerr').textContent = (r && r.role === 'disabled')
+            ? 'الحساب ده موقوف — كلّم صاحب المحل'
+            : 'مش مسموح — الحساب ده مش متسجل في التطبيق. كلّم صاحب المحل.';
           el('lerr').style.display = 'block';
           try{ firebase.auth().signOut() }catch(e){}
           return;
         }
-        ROLE = r || { role:'owner', name:(u.email||'').split('@')[0], uid:u.uid };
+        ROLE = r;
         applyRole(); showVer();
         BIO.uid = u.uid;
         // لو فيه بصمة متسجلة على الجهاز ده، مفيش حاجة بتظهر قبل ما البصمة تتأكد
@@ -1378,7 +1380,14 @@ function renderOrders(){
   const scls={pending:'sp',confirmed:'sc2',shipped:'ssh',delivered:'sd',cancelled:'sx'};
   const slbl={pending:'⏳ معلق',confirmed:'✅ مؤكد',shipped:'🚚 شُحن',delivered:'📬 تسلَّم',cancelled:'❌ ملغي'};
   el('obody').innerHTML=!filtered.length?`<div class="empty"><div class="eico">🛒</div><h3>لا توجد طلبات</h3><p>طلبات العملاء ستظهر هنا فوراً عند ورودها</p></div>`
-    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(o.items||[]).map(it=>`${esc(it.emoji||'')} ${esc(it.name)} × ${esc(it.qty)}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(o.total)} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div><select class="osel" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select></div>`).join('');
+    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(Array.isArray(o.items)?o.items:[]).map(it=>`${esc((it&&it.emoji)||'')} ${esc((it&&it.name)||'')} × ${esc((it&&it.qty)||'')}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(o.total)} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div><div style="display:flex;gap:.4rem;align-items:center"><select class="osel" style="flex:1;min-width:0" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select>${(ROLE&&ROLE.role==='owner')?`<button class="ibtn dbtn" data-k="${esc(o._key)}" onclick="delOrder(this.dataset.k)" title="حذف الطلب">🗑️</button>`:''}</div></div>`).join('');
+}
+async function delOrder(key){
+  if(!key) return;
+  if(!(ROLE && ROLE.role==='owner')){ toast('مش مسموح','r'); return }
+  if(!confirm('حذف الطلب ده نهائي؟')) return;
+  try{ await rdel('orders/'+key); toast('🗑️ الطلب اتحذف','g') }
+  catch(e){ toast('مش قادر أحذف ('+((e&&e.code)||'')+')','r') }
 }
 async function updOrd(key,status){if(!key)return;await db.ref(`${CUR}/orders/${key}`).update({status});toast('✅ تم تحديث الطلب','g')}
 
@@ -1755,7 +1764,12 @@ h1{font-size:12pt;margin:0 0 4mm}
 /* ── CSV backup ── */
 function backupCSV(){
   const B = CUR==='ladies' ? 'سيدات' : 'عبايات';
-  const q = v => '"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  // أي نص يبدأ بـ = أو + أو - أو @ بيتحوّل لصيغة في Excel — بنكسره بعلامة نص
+  const q = v => {
+    let s = String(v==null?'':v);
+    if(typeof v === 'string' && /^[=+\-@\t\r]/.test(s.trim())) s = "'" + s;
+    return '"'+s.replace(/"/g,'""')+'"';
+  };
   const rows=[];
   const push=(...c)=>rows.push(c.map(q).join(','));
   const sec=t=>{ rows.push(''); push('### '+t) };
@@ -1771,7 +1785,7 @@ function backupCSV(){
   sec('الحسابات — الالتزامات'); push('البند','الإجمالي','المتبقي','منتهي');
   (DATA.obligs||[]).forEach(o=>push(o.name,o.total,o.remaining,o.done?'نعم':'لا'));
   sec('الطلبات'); push('رقم الطلب','العميل','الهاتف','العنوان','التاريخ','الأصناف','الإجمالي','الدفع','الحالة');
-  (DATA.orders||[]).forEach(o=>push(o.id,o.name,o.phone,o.address||'',o.dateStr,(o.items||[]).map(i=>i.name+' × '+i.qty).join(' | '),o.total,o.pay==='cash'?'عند الاستلام':'إلكتروني',o.status));
+  (DATA.orders||[]).forEach(o=>push(o.id,o.name,o.phone,o.address||'',o.dateStr,(Array.isArray(o.items)?o.items:[]).map(i=>((i&&i.name)||'')+' × '+((i&&i.qty)||'')).join(' | '),o.total,o.pay==='cash'?'عند الاستلام':'إلكتروني',o.status));
   const csv='\ufeff'+rows.join('\r\n');
   saveFileIosAware(new Blob([csv],{type:'text/csv;charset=utf-8'}), 'anotha-'+B+'-'+new Date().toISOString().slice(0,10)+'.csv', 'نزلت النسخة الاحتياطية');
 }
@@ -1927,4 +1941,4 @@ function shareLabelsPdf(){
 
 </script>
 </body>
-</html>
+  </html>
