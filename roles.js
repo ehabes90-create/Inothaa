@@ -2,12 +2,13 @@
 // ══════════════════════════════════════════
 //  ROLES & PERMISSIONS
 // ══════════════════════════════════════════
-const STAFF_DOMAIN = '@anotha.app';
+// نطاق محجوز (RFC 2606): مستحيل حد يشتريه أو يستقبل عليه إيميل، فمفيش استرجاع كلمة سر لغريب
+const STAFF_DOMAIN = '@anotha.invalid';
 const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v19';
+const APP_VER = 'v20';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -153,10 +154,10 @@ async function addStaff(){
 const BULK_SPEC = (function(){
   const ar = '٠١٢٣٤٥٦٧٨٩';
   const num = n => String(n).split('').map(d => ar[+d]).join('');
+  // الزرار ده بيعمل موظفين بس — المالك بيتعمل واحد واحد من «إضافة حساب»
   const list = [
-    {name:'إيهاب', username:'ehab',    role:'owner'},
-    {name:'أحمد',  username:'ahmed',   role:'owner'},
-    {name:'محمد',  username:'mohamed', role:'owner'}
+    {name:'أحمد',  username:'ahmed',   role:'employee'},
+    {name:'محمد',  username:'mohamed', role:'employee'}
   ];
   for(let i=1;i<=10;i++) list.push({name:'موظف ' + num(i), username:'emp'+i, role:'employee'});
   return list;
@@ -273,6 +274,46 @@ async function replaceStaffLogin(uid, oldUser, name, role){
     '<div class="na-r"><span>الصلاحية</span><b>' + (role==='owner'?'مالك':'موظف') + '</b></div>' +
     '<div class="na-h">الدخول القديم (' + escH(oldUser) + ') اتوقف. سلّم البيانات دي للموظف.</div></div>';
   renderStaff();
+}
+
+function myUid(){
+  try{
+    const u = (window.firebase && firebase.auth) ? firebase.auth().currentUser : null;
+    return (u && u.uid) || (ROLE && ROLE.uid) || '';
+  }catch(e){ return (ROLE && ROLE.uid) || '' }
+}
+function showUid(){
+  const f = el('uid-val'); if(!f) return;
+  const uid = myUid();
+  f.value = uid || 'مش مسجل دخول';
+  f.dataset.uid = uid || '';
+}
+function copyUid(){
+  const f = el('uid-val');
+  const uid = (f && f.dataset && f.dataset.uid) || myUid();
+  if(!uid){ toast('مش قادر أقرا الرقم','r'); return }
+  const done = () => toast('✅ اتنسخ — ابعته في الشات','g');
+  const fallback = () => {
+    try{
+      if(!f) throw new Error('no field');
+      f.removeAttribute('readonly'); f.focus(); f.select();
+      const ok = document.execCommand && document.execCommand('copy');
+      f.setAttribute('readonly','');
+      ok ? done() : toast('انسخه بإيدك من الخانة','r');
+    }catch(e){ toast('انسخه بإيدك من الخانة','r') }
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(uid).then(done).catch(fallback);
+  else fallback();
+}
+async function wipeRoles(){
+  if(!ROLE || ROLE.role !== 'owner'){ toast('مش مسموح','r'); return }
+  if(!confirm('هتمسح كل صلاحيات الحسابات من قاعدة البيانات.\n\nالحسابات نفسها مش هتتمسح، بس مش هتعدل تدخل التطبيق لحد ما تعمل «إنشاء كل الحسابات» تاني.\n\nنكمّل؟')) return;
+  if(!confirm('تأكيد أخير: امسح قائمة الحسابات؟')) return;
+  try{
+    await db.ref('roles').remove();
+    toast('🧹 القايمة اتمسحت — اعمل «إنشاء كل الحسابات» دلوقتي','g');
+    renderStaff();
+  }catch(e){ toast('مش قادر أمسح ('+((e&&e.code)||'')+')','r') }
 }
 
 async function renderStaff(){
