@@ -7,7 +7,8 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v16';
+const APP_VER = 'v17';
+const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
   const v = el('ver'); if(v) v.textContent = APP_VER;
@@ -281,11 +282,11 @@ async function replaceStaffLogin(uid, oldUser, name, role){
     await db.ref('roles/'+uid).update({ disabled:true, disabledAt:Date.now(), replacedBy:user });
   }catch(e){ toast('اتعمل الدخول بس الصلاحية مش اتسجلت ('+((e&&e.code)||'')+')','r') }
   const box = el('newacct');
-  if(box) box.innerHTML = '<div class="newacct"><div class="na-t">✅ دخول جديد لـ ' + name + ' — دي المرة الوحيدة اللي بتظهر فيها</div>' +
-    '<div class="na-r"><span>اسم الدخول</span><b>' + user + '</b></div>' +
+  if(box) box.innerHTML = '<div class="newacct"><div class="na-t">✅ دخول جديد لـ ' + escH(name) + ' — دي المرة الوحيدة اللي بتظهر فيها</div>' +
+    '<div class="na-r"><span>اسم الدخول</span><b>' + escH(user) + '</b></div>' +
     '<div class="na-r"><span>كلمة السر</span><b>' + pass + '</b></div>' +
     '<div class="na-r"><span>الصلاحية</span><b>' + (role==='owner'?'مالك':'موظف') + '</b></div>' +
-    '<div class="na-h">الدخول القديم (' + oldUser + ') اتوقف. سلّم البيانات دي للموظف.</div></div>';
+    '<div class="na-h">الدخول القديم (' + escH(oldUser) + ') اتوقف. سلّم البيانات دي للموظف.</div></div>';
   renderStaff();
 }
 
@@ -304,10 +305,10 @@ async function renderStaff(){
     const emps = rows.length - owners;
     box.innerHTML = `<div class="ps" style="margin-bottom:.4rem">${owners} مالك · ${emps} موظف</div>` +
       rows.map(([uid,r]) => `<div class="srow"><div class="sico">${r.role==='owner'?'👑':'👤'}</div>
-        <div class="sin"><div class="snm">${r.name||r.username||'—'}${r.disabled?' <span style="color:#9C4A3A;font-size:.7rem">(موقوف)</span>':''}</div><div class="sus">${r.username||''}</div></div>
+        <div class="sin"><div class="snm">${escH(r.name||r.username||'—')}${r.disabled?' <span style="color:#9C4A3A;font-size:.7rem">(موقوف)</span>':''}</div><div class="sus">${escH(r.username||'')}</div></div>
         <div class="schip ${r.role==='owner'?'schip-o':'schip-e'}">${r.role==='owner'?'مالك':'موظف'}</div>
-        <button class="sq" title="تعديل الاسم" onclick="editStaffName('${uid}',${JSON.stringify(r.name||'').replace(/"/g,'&quot;')})">✏️</button>
-        <button class="sq" title="كلمة سر جديدة" onclick="replaceStaffLogin('${uid}','${r.username||''}',${JSON.stringify(r.name||'').replace(/"/g,'&quot;')},'${r.role==='owner'?'owner':'employee'}')">🔄</button>
-        <button class="sq" title="${r.disabled?'تشغيل':'إيقاف'}" onclick="toggleStaff('${uid}',${r.disabled?'false':'true'},${JSON.stringify(r.name||'').replace(/"/g,'&quot;')})">${r.disabled?'▶️':'⏸️'}</button></div>`).join('');
+        <button class="sq" title="تعديل الاسم" data-uid="${escH(uid)}" data-nm="${escH(r.name||'')}" onclick="editStaffName(this.dataset.uid,this.dataset.nm)">✏️</button>
+        <button class="sq" title="كلمة سر جديدة" data-uid="${escH(uid)}" data-un="${escH(r.username||'')}" data-nm="${escH(r.name||'')}" data-rl="${r.role==='owner'?'owner':'employee'}" onclick="replaceStaffLogin(this.dataset.uid,this.dataset.un,this.dataset.nm,this.dataset.rl)">🔄</button>
+        <button class="sq" title="${r.disabled?'تشغيل':'إيقاف'}" data-uid="${escH(uid)}" data-d="${r.disabled?'false':'true'}" data-nm="${escH(r.name||'')}" onclick="toggleStaff(this.dataset.uid,this.dataset.d==='true',this.dataset.nm)">${r.disabled?'▶️':'⏸️'}</button></div>`).join('');
   }catch(e){ box.innerHTML = '<div class="ps">مش قادر أقرأ الحسابات</div>' }
 }
