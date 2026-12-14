@@ -7,7 +7,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v18';
+const APP_VER = 'v19';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -27,13 +27,16 @@ function roleEmail(u){
   return u.indexOf('@') > -1 ? u : u.replace(/\s+/g,'') + STAFF_DOMAIN;
 }
 const OWNER_EMAILS = ['ehab_es90@yahoo.com'];
+const isOwnerEmail = e => OWNER_EMAILS.indexOf(String(e||'').trim().toLowerCase()) > -1;
+// حساب مالوش سجل صلاحية: بيوقف عند شاشة «مش مسموح»، مش بيدخل كمالك
+const blockedRole = u => ({ role:'blocked', name:((u&&u.email)||'').split('@')[0], username:'', uid:(u&&u.uid)||'' });
 async function loadRole(u){
   const own = {
     role:'owner', name:((u&&u.email)||'').split('@')[0], username:((u&&u.email)||'').split('@')[0],
     uid:(u&&u.uid)||'', roleError:'blocked'
   };
-  if(!window._db || !u) return own;
   const email = (u.email||'').toLowerCase();
+  if(!window._db || !u) return isOwnerEmail(email) ? own : blockedRole(u);
 
   // 1) this account's own record
   let mine = null, mineErr = null;
@@ -51,12 +54,14 @@ async function loadRole(u){
   catch(e){ allErr = e }
 
   if(allErr){
-    // cannot read roles at all: never lock the owner out
+    // مش قادرين نقرا الصلاحيات: المالك بس هو اللي بيدخل، وأي حساب تاني بيوقف
     console.warn('ROLE unreadable:', (mineErr||allErr) && (mineErr||allErr).code);
-    return own;
+    return isOwnerEmail(email) ? own : blockedRole(u);
   }
   const keys = Object.keys(all);
   if(keys.length === 0){
+    // مفيش أي صلاحيات مسجلة: المالك بس بيدخل وبنسجّل صلاحيته
+    if(!isOwnerEmail(email)) return blockedRole(u);
     const base = (u.email||'').split('@')[0];
     const rec = { name:base, username:base, role:'owner', email:u.email, created:Date.now() };
     try{ await db.ref('roles/'+u.uid).set(rec) }catch(e){ console.warn('ROLE write blocked:', e && e.code) }
@@ -76,9 +81,9 @@ async function loadRole(u){
     try{ await db.ref('roles/'+u.uid).set(rec) }catch(e){ console.warn('ROLE owner write blocked:', e && e.code) }
     return { role:'owner', name:base, username:base, uid:u.uid };
   }
-  // no record and nothing matched: let them in as owner, never lock anyone out
-  console.warn('ROLE: no record, defaulting to owner for', email);
-  return { role:'owner', name:(u.email||'').split('@')[0], username:(u.email||'').split('@')[0], uid:u.uid, roleError:'no-record' };
+  // مفيش سجل للحساب ده ومفيش إيميل مطابق: الحساب مش متسجل في التطبيق
+  console.warn('ROLE: no record for', email);
+  return blockedRole(u);
 }
 function applyRole(){
   const owner = ROLE.role === 'owner';
