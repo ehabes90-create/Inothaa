@@ -342,7 +342,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v16</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v17</div>
   </div>
 </div>
 
@@ -607,6 +607,9 @@ window.addEventListener('load', function() {
    الدخول بالبصمة (WebAuthn) — قفل على الجهاز
    معرّف البصمة بيتخزن في الجهاز بس (localStorage) ومش بيروح Firebase.
    ══════════════════════════════════════════ */
+/* HTML escaping — كل قيمة جاية من الفايربيز أو من فورم لازم تعدّي من هنا قبل ما تتحط في innerHTML */
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] }) }
+
 const BIO_KEY  = uid => 'ina_bio_' + uid;
 const BIO_SKIP = uid => 'ina_bio_skip_' + uid;
 let BIO = { credId:null, uid:null, busy:false };
@@ -1016,7 +1019,7 @@ function checkNotifs(){
   el('ndot').className='ndot'+(notifs.length?' on':'');
   const badge=el('obadge');pend.length?(badge.textContent=pend.length,badge.classList.add('show')):badge.classList.remove('show');
   el('nlist').innerHTML=!notifs.length?`<div class="empty"><div class="eico">✅</div><h3>لا توجد تنبيهات</h3></div>`
-    :notifs.map(n=>`<div class="ni"><div class="nit">${n.ico} ${n.t}</div><div class="nis">${n.s}</div></div>`).join('');
+    :notifs.map(n=>`<div class="ni"><div class="nit">${n.ico} ${esc(n.t)}</div><div class="nis">${esc(n.s)}</div></div>`).join('');
 }
 function toggleNotif(){const p=el('np');p.style.display=p.style.display==='block'?'none':'block';if(p.style.display==='block')checkNotifs()}
 
@@ -1062,9 +1065,9 @@ function renderDash(){
   el('d-chart').innerHTML=cd.map(c=>{const h=Math.max(3,Math.round(c.val/mx*100));return`<div class="bc"><div class="bv">${c.val>0?(c.val/1000).toFixed(1)+'k':''}</div><div class="bw"><div class="b bgold" style="height:${h}%"></div></div><div class="bl2">${c.lbl}</div></div>`}).join('');
   const pend=(orders||[]).filter(o=>o.status==='pending').slice(-3).reverse();
   el('d-orders').innerHTML=!pend.length?`<div class="al alg"><div class="aic">✅</div><div class="atx"><strong>لا توجد طلبات معلقة</strong></div></div>`
-    :pend.map(o=>`<div class="oc"><div class="och"><div class="oid">#${String(o.id||'').slice(-4)}</div><div class="spill sp">⏳ معلق</div></div><div class="ometa">👤 ${o.name} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${o.phone}</span><br>${o.dateStr} | 💰 ${fmt(o.total)} ج</div><div style="display:flex;gap:.42rem"><button class="btn btn-green btn-sm" onclick="updOrd('${o._key}','confirmed')">✅ تأكيد</button><button class="btn btn-red btn-sm" onclick="updOrd('${o._key}','cancelled')">❌ إلغاء</button></div></div>`).join('');
+    :pend.map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill sp">⏳ معلق</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>${esc(o.dateStr)} | 💰 ${fmt(o.total)} ج</div><div style="display:flex;gap:.42rem"><button class="btn btn-green btn-sm" data-k="${esc(o._key)}" onclick="updOrd(this.dataset.k,'confirmed')">✅ تأكيد</button><button class="btn btn-red btn-sm" data-k="${esc(o._key)}" onclick="updOrd(this.dataset.k,'cancelled')">❌ إلغاء</button></div></div>`).join('');
   const low=prods.filter(p=>(stock[p.id]||0)<=20).sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).slice(0,3);
-  el('d-low').innerHTML=!low.length?'':low.map(p=>{const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${p.emoji}</div><div class="sin"><div class="snm">${p.name}</div><div class="smt">${p.cat} · ${fmt(p.price)} ج · <span class="code-tag">${codeOf(p)}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div></div></div></div>`}).join('');
+  el('d-low').innerHTML=!low.length?'':low.map(p=>{const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div></div></div></div>`}).join('');
   checkNotifs();
 }
 
@@ -1097,7 +1100,7 @@ function renderSales(){
     html=`${pbar}${loadingBar()}<div class="kgrid"><div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(cash+cred-ret)}</div><div class="klbl">صافي (ج)</div></div><div class="kpi kg2"><div class="kico">💰</div><div class="kval">${fmt(cash)}</div><div class="klbl">مدفوع (ج)</div></div><div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(cred)}</div><div class="klbl">آجل (ج)</div></div><div class="kpi kg5"><div class="kico">🔄</div><div class="kval">${fmt(ret)}</div><div class="klbl">مرتجعات (ج)</div></div></div>
     ${payCard(f)}
     <div class="card"><div class="ctitle">📊 آخر 6 شهور</div><div class="chart">${md.map(m=>{const h=Math.max(3,Math.round(m.val/mx*100));return`<div class="bc"><div class="bv">${m.val>0?(m.val/1000).toFixed(0)+'k':''}</div><div class="bw"><div class="b bgold" style="height:${h}%"></div></div><div class="bl2">${m.lbl}</div></div>`}).join('')}</div></div>
-    <div class="card"><div class="ctitle">آخر العمليات</div>${!f.length?'<p style="color:var(--t3);font-size:.8rem;text-align:center;padding:1rem">لا توجد مبيعات</p>':f.slice(-6).reverse().map(s=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${s.desc}</div><div class="tm">${s.dateStr}${s.client?' · '+s.client:''}</div></div><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div></div>`).join('')}</div>`;
+    <div class="card"><div class="ctitle">آخر العمليات</div>${!f.length?'<p style="color:var(--t3);font-size:.8rem;text-align:center;padding:1rem">لا توجد مبيعات</p>':f.slice(-6).reverse().map(s=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${esc(s.desc)}</div><div class="tm">${esc(s.dateStr)}${s.client?' · '+esc(s.client):''}</div></div><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div></div>`).join('')}</div>`;
   } else if(sTab===1){
     const prods=allP(),stock=DATA.stock||{};
     html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">تسجيل بيع جديد</div>
@@ -1120,9 +1123,9 @@ function renderSales(){
     let list=f.filter(s=>!q || String(s.desc||'').indexOf(q)>-1 || String(s.client||'').indexOf(q)>-1 || String(s.note||'').indexOf(q)>-1);
     if(sFrom) list=list.filter(s=>s.dateStr>=sFrom);
     if(sTo) list=list.filter(s=>s.dateStr<=sTo);
-    html=`${pbar}<input class="fi" id="sq" placeholder="🔍 ابحث في الوصف أو العميل" value="${sQ.replace(/"/g,'&quot;')}" oninput="sQ=this.value;renderSales()" style="margin-bottom:.5rem">
+    html=`${pbar}<input class="fi" id="sq" placeholder="🔍 ابحث في الوصف أو العميل" value="${esc(sQ)}" oninput="sQ=this.value;renderSales()" style="margin-bottom:.5rem">
     <div class="frow" style="margin-bottom:.6rem"><div class="fg"><label class="fl">من تاريخ</label><input class="fi" type="date" value="${sFrom}" onchange="sFrom=this.value;renderSales()"></div><div class="fg"><label class="fl">إلى تاريخ</label><input class="fi" type="date" value="${sTo}" onchange="sTo=this.value;renderSales()"></div></div>
-    ${!list.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد مبيعات</h3></div>`:list.slice().reverse().map((s,i)=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${s.desc}</div><div class="tm">${s.dateStr}${s.client?' · '+s.client:''}${s.type!=='credit'?' · <span class="pay-tag">'+payIcon(s.pay)+' '+payLabel(s.pay)+'</span>':''}</div></div><div style="display:flex;align-items:center;gap:.33rem"><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div><button class="ibtn dbtn" onclick="delSale('${s._key}')">🗑️</button></div></div>`).join('')}`;
+    ${!list.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد مبيعات</h3></div>`:list.slice().reverse().map((s,i)=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${esc(s.desc)}</div><div class="tm">${esc(s.dateStr)}${s.client?' · '+esc(s.client):''}${s.type!=='credit'?' · <span class="pay-tag">'+payIcon(s.pay)+' '+payLabel(s.pay)+'</span>':''}</div></div><div style="display:flex;align-items:center;gap:.33rem"><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div><button class="ibtn dbtn" data-k="${esc(s._key)}" onclick="delSale(this.dataset.k)">🗑️</button></div></div>`).join('')}`;
   }
   el('sbody').innerHTML=html; if(sTab===1){ renderScanLines(); renderProdPick(); }
 }
@@ -1169,7 +1172,7 @@ function renderProdPick(){
   const list=allP().filter(p=>!q || String(p.name).indexOf(raw)>-1 || normCode(p.name).indexOf(q)>-1 || normCode(codeOf(p)).indexOf(q)>-1 || String(p.cat||'').indexOf(raw)>-1);
   box.innerHTML = list.length ? list.map(p=>{
     const qty=stock[p.id]||0;
-    return `<button class="pcell${sel===p.id?' sel':''}" onclick="pickProd('${p.id}')"><span class="pe">${p.emoji}</span><span class="pn">${p.name}</span><span class="pp">${fmt(p.price)} ج</span><span class="pst${qty<=0?' out':''}">${qty>0?'متبقي '+qty:'نفذ'}</span></button>`;
+    return `<button class="pcell${sel===p.id?' sel':''}" data-k="${esc(p.id)}" onclick="pickProd(this.dataset.k)"><span class="pe">${esc(p.emoji)}</span><span class="pn">${esc(p.name)}</span><span class="pp">${fmt(p.price)} ج</span><span class="pst${qty<=0?' out':''}">${qty>0?'متبقي '+qty:'نفذ'}</span></button>`;
   }).join('') : '<div class="pnone">مفيش صنف بالاسم ده — تقدر تكتب الوصف وتأكّد برضه</div>';
 }
 function pickProd(id){
@@ -1229,10 +1232,10 @@ function renderStock(){
     const okN=prods.length-out-lowN;
     const val=prods.reduce((a,p)=>a+(stock[p.id]||0)*p.price,0);
     const owner=!(ROLE && ROLE.role==='employee');
-    html=`<input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${stockQ.replace(/"/g,'&quot;')}" oninput="stockSearch(this.value)" style="margin-bottom:.5rem">
+    html=`<input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stockQ)}" oninput="stockSearch(this.value)" style="margin-bottom:.5rem">
     <div class="chips">${[['all','الكل '+fmt(prods.length)],['ok','متوفر '+fmt(okN)],['low','قرب يخلص '+fmt(lowN)],['out','نفذ '+fmt(out)]].map(([k,l])=>`<button class="chip ${sFilter===k?'on':''}" onclick="sFilter='${k}';stockLimit=40;renderStock()">${l}</button>`).join('')}</div>
     <div class="stk-meta"><span>${fmt(filtered.length)} صنف معروض</span>${owner?`<span>قيمة المخزون: <b>${fmt(val)} ج</b></span>`:''}</div>
-    <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" onclick="sFilter='${c}';stockLimit=40;renderStock()">${c==='all'?'كل الأقسام':c}</button>`).join('')}</div>
+    <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" data-k="${esc(c)}" onclick="sFilter=this.dataset.k;stockLimit=40;renderStock()">${c==='all'?'كل الأقسام':esc(c)}</button>`).join('')}</div>
     ${filtered.sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).slice(0,stockLimit).map(p=>stockCard(p,stock)).join('')}${filtered.length>stockLimit?`<button class="btn btn-out" style="margin-top:.4rem" onclick="stockMore()">عرض المزيد (${filtered.length-stockLimit} باقي)</button>`:''}`;
   } else if(iTab===1){
     const cats=CUR==='ladies'?['فساتين','بلوزات','بناطيل','سبور','بنات','إكسسوار']:['عبايات كلاسيك','عبايات مطرزة','عبايات كاجوال','عبايات كيمونو','خمار وطرحة','سيت كامل'];
@@ -1250,7 +1253,7 @@ function renderStock(){
 }
 function stockMore(){stockLimit+=40;renderStock()}
 function stockSearch(v){stockQ=v;stockLimit=40;renderStock();const i=el('stk-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
-function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${p.emoji}</div><div class="sin"><div class="snm">${p.name}</div><div class="smt">${p.cat} · ${fmt(p.price)} ج · <span class="code-tag">${codeOf(p)}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" onclick="adjS('${p.id}',-1)">−</button><input class="qf" type="number" id="qf${p.id}" value="1" min="1"><button class="qa" onclick="adjS('${p.id}',+1)">+</button></div><button class="setq" onclick="setQ('${p.id}')">تحديد رقم</button></div></div>`}
+function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button></div></div>`}
 async function adjS(id,dir){
   const n=parseInt(el('qf'+id)?.value)||1;
   const curQ=(await rget(`stock/${id}`))||0;
@@ -1333,9 +1336,9 @@ function renderAcc(){
   const cash=rev-ret+inc-exp;
   let html='';
   if(aTab===0){html=`<div class="kgrid"><div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(cash)}</div><div class="klbl">النقدية (ج)</div></div><div class="kpi kg2"><div class="kico">📈</div><div class="kval">${fmt(cash-ob)}</div><div class="klbl">صافي الربح (ج)</div></div><div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(cred)}</div><div class="klbl">ديون العملاء (ج)</div></div><div class="kpi kg4"><div class="kico">📋</div><div class="kval">${fmt(ob)}</div><div class="klbl">الالتزامات (ج)</div></div></div><div class="card"><div class="ctitle">تفصيل</div>${[['💰 إجمالي المبيعات','i',fmt(rev)],['🔄 مرتجعات','-',fmt(ret)],['💵 دخل إضافي','i',fmt(inc)],['📤 المصروفات','-',fmt(exp)]].map(([l,t,v])=>`<div class="rep-row"><div class="rep-lbl">${l}</div><div class="rep-val" style="color:${t==='i'?'var(--green)':'var(--red)'}">${t==='-'?'- ':''}${v} ج</div></div>`).join('')}<div class="rep-row" style="border-top:2px solid var(--b);margin-top:.3rem;padding-top:.7rem"><div class="rep-lbl" style="font-weight:700">💵 الصافي</div><div class="rep-val" style="color:var(--gold)">${fmt(cash)} ج</div></div></div>`}
-  else if(aTab===1){const all=[...sales.map(s=>({...s,_t:s.type==='return'?'e':'i',_d:(s.type==='return'?'🔄 ':'💵 ')+s.desc})),...txns.map(t=>({...t,_t:t.type==='income'?'i':'e',_d:(t.type==='income'?'💰 ':'📤 ')+t.desc}))].sort((a,b)=>b.ts-a.ts);html=`<div class="card"><div class="ctitle">كل الحركات (${all.length})</div>${!all.length?'<p style="color:var(--t3);text-align:center;padding:1rem;font-size:.8rem">لا توجد حركات</p>':all.slice(0,60).map(t=>`<div class="tr t${t._t}"><div class="tic">${t._t==='i'?'📥':'📤'}</div><div class="tin"><div class="td">${t._d}</div><div class="tm">${t.dateStr||''}</div></div><div class="ta">${t._t==='e'?'-':'+'} ${fmt(t.amount)} ج</div></div>`).join('')}</div>`}
-  else if(aTab===2){html=`<div class="al alw" style="margin-bottom:.72rem"><div class="aic">📒</div><div class="atx"><strong>إجمالي ديون: ${fmt(cred)} ج</strong></div></div><input class="fi" id="aq" placeholder="🔍 ابحث باسم العميل" value="${aQ.replace(/"/g,'&quot;')}" oninput="aQ=this.value;renderAcc()" style="margin-bottom:.6rem">${!creds.filter(c=>!aQ.trim()||String(c.name||'').indexOf(aQ.trim())>-1).length?`<div class="empty"><div class="eico">📒</div><h3>لا يوجد ديون</h3></div>`:creds.filter(c=>!aQ.trim()||String(c.name||'').indexOf(aQ.trim())>-1).map((c,i)=>{const rem=c.amount-(c.paid||0),pct=c.amount>0?Math.round((c.paid||0)/c.amount*100):0;return`<div class="dc"><div class="dch"><div class="dcn">👤 ${c.name}</div><div class="dca">${fmt(rem)} ج</div></div><div class="dcm">إجمالي: ${fmt(c.amount)} ج | مدفوع: ${fmt(c.paid||0)} ج</div><div class="dcp"><div class="dcf" style="width:${pct}%"></div></div><div class="dca2"><button class="paybtn" onclick="collectCred('${c._key}','${c.name}',${c.amount},${c.paid||0})">💵 دفعة</button><button class="delbtn2" onclick="delItem('creds','${c._key}')">حذف</button></div></div>`}).join('')}`}
-  else if(aTab===3){html=`${!obligs.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد التزامات</h3></div>`:obligs.map((o,i)=>`<div class="dc"><div class="dch"><div class="dcn">${o.name}</div><div class="dca">${fmt(o.remaining)} ج</div></div><div class="dcm">إجمالي: ${fmt(o.total)} ج</div><div class="dca2"><button class="paybtn" onclick="payOblig('${o._key}',${o.remaining})">💵 دفعة</button><button class="delbtn2" onclick="delItem('obligs','${o._key}')">حذف</button></div></div>`).join('')}`}
+  else if(aTab===1){const all=[...sales.map(s=>({...s,_t:s.type==='return'?'e':'i',_d:(s.type==='return'?'🔄 ':'💵 ')+s.desc})),...txns.map(t=>({...t,_t:t.type==='income'?'i':'e',_d:(t.type==='income'?'💰 ':'📤 ')+t.desc}))].sort((a,b)=>b.ts-a.ts);html=`<div class="card"><div class="ctitle">كل الحركات (${all.length})</div>${!all.length?'<p style="color:var(--t3);text-align:center;padding:1rem;font-size:.8rem">لا توجد حركات</p>':all.slice(0,60).map(t=>`<div class="tr t${t._t}"><div class="tic">${t._t==='i'?'📥':'📤'}</div><div class="tin"><div class="td">${esc(t._d)}</div><div class="tm">${esc(t.dateStr||'')}</div></div><div class="ta">${t._t==='e'?'-':'+'} ${fmt(t.amount)} ج</div></div>`).join('')}</div>`}
+  else if(aTab===2){html=`<div class="al alw" style="margin-bottom:.72rem"><div class="aic">📒</div><div class="atx"><strong>إجمالي ديون: ${fmt(cred)} ج</strong></div></div><input class="fi" id="aq" placeholder="🔍 ابحث باسم العميل" value="${esc(aQ)}" oninput="aQ=this.value;renderAcc()" style="margin-bottom:.6rem">${!creds.filter(c=>!aQ.trim()||String(c.name||'').indexOf(aQ.trim())>-1).length?`<div class="empty"><div class="eico">📒</div><h3>لا يوجد ديون</h3></div>`:creds.filter(c=>!aQ.trim()||String(c.name||'').indexOf(aQ.trim())>-1).map((c,i)=>{const rem=c.amount-(c.paid||0),pct=c.amount>0?Math.round((c.paid||0)/c.amount*100):0;return`<div class="dc"><div class="dch"><div class="dcn">👤 ${esc(c.name)}</div><div class="dca">${fmt(rem)} ج</div></div><div class="dcm">إجمالي: ${fmt(c.amount)} ج | مدفوع: ${fmt(c.paid||0)} ج</div><div class="dcp"><div class="dcf" style="width:${pct}%"></div></div><div class="dca2"><button class="paybtn" data-k="${esc(c._key)}" data-n="${esc(c.name)}" data-a="${esc(c.amount)}" data-p="${esc(c.paid||0)}" onclick="collectCred(this.dataset.k,this.dataset.n,+this.dataset.a,+this.dataset.p)">💵 دفعة</button><button class="delbtn2" data-k="${esc(c._key)}" onclick="delItem('creds',this.dataset.k)">حذف</button></div></div>`}).join('')}`}
+  else if(aTab===3){html=`${!obligs.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد التزامات</h3></div>`:obligs.map((o,i)=>`<div class="dc"><div class="dch"><div class="dcn">${esc(o.name)}</div><div class="dca">${fmt(o.remaining)} ج</div></div><div class="dcm">إجمالي: ${fmt(o.total)} ج</div><div class="dca2"><button class="paybtn" data-k="${esc(o._key)}" data-r="${esc(o.remaining)}" onclick="payOblig(this.dataset.k,+this.dataset.r)">💵 دفعة</button><button class="delbtn2" data-k="${esc(o._key)}" onclick="delItem('obligs',this.dataset.k)">حذف</button></div></div>`).join('')}`}
   else if(aTab===4){html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">➕ قيد جديد</div><div class="fg"><label class="fl">📌 نوع القيد</label><div class="tg"><button class="to2 tinc sel" id="tt-i" onclick="setTType('income')">💰<br>دخل</button><button class="to2 texp" id="tt-e" onclick="setTType('expense')">📤<br>مصروف</button><button class="to2 tob" id="tt-o" onclick="setTType('obligation')">📋<br>التزام</button></div></div><div class="fg"><label class="fl">📝 الوصف *</label><input class="fi" id="td" placeholder="شراء بضاعة، دفع إيجار..."></div><div class="frow"><div class="fg"><label class="fl">💰 المبلغ *</label><input class="fi" type="number" id="ta2" placeholder="0"></div><div class="fg"><label class="fl">📅 تاريخ الاستحقاق</label><input class="fi" type="date" id="tdue"></div></div><button class="btn btn-gold" onclick="recordTxn()">💾 حفظ</button></div>`}
   else if(aTab===6){html=dayCloseCard(sales,txns,creds);}
   else{
@@ -1370,7 +1373,7 @@ function renderOrders(){
   const scls={pending:'sp',confirmed:'sc2',shipped:'ssh',delivered:'sd',cancelled:'sx'};
   const slbl={pending:'⏳ معلق',confirmed:'✅ مؤكد',shipped:'🚚 شُحن',delivered:'📬 تسلَّم',cancelled:'❌ ملغي'};
   el('obody').innerHTML=!filtered.length?`<div class="empty"><div class="eico">🛒</div><h3>لا توجد طلبات</h3><p>طلبات العملاء ستظهر هنا فوراً عند ورودها</p></div>`
-    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${String(o.id||'').slice(-4)}</div><div class="spill ${scls[o.status]||'sp'}">${slbl[o.status]||o.status}</div></div><div class="ometa">👤 ${o.name} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${o.phone}</span><br>📍 ${o.address||'—'}<br>${o.dateStr}${o.note?' | '+o.note:''}</div><div class="ometa">${(o.items||[]).map(it=>`${it.emoji||''} ${it.name} × ${it.qty}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(o.total)} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div><select class="osel" onchange="updOrd('${o._key}',this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select></div>`).join('');
+    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(o.items||[]).map(it=>`${esc(it.emoji||'')} ${esc(it.name)} × ${esc(it.qty)}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(o.total)} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div><select class="osel" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select></div>`).join('');
 }
 async function updOrd(key,status){if(!key)return;await db.ref(`${CUR}/orders/${key}`).update({status});toast('✅ تم تحديث الطلب','g')}
 
@@ -1522,8 +1525,8 @@ function scanLinesHTML(){
   const items=scanCartItems();
   if(!items.length) return '';
   return `<div class="scan-lines"><div class="ctitle" style="margin-bottom:.4rem">📷 القطع الممسوحة (${items.reduce((a,x)=>a+x.q,0)})</div>` +
-    items.map(x=>`<div class="scan-line"><div class="slt"><span class="n">${x.p.emoji} ${x.p.name}</span><span class="c">${codeOf(x.p)}</span></div>
-      <div class="slb"><button class="sq" onclick="scanStep('${x.p.id}',-1)">−</button><b style="min-width:1.2em;text-align:center">${x.q}</b><button class="sq" onclick="scanStep('${x.p.id}',1)">+</button>
+    items.map(x=>`<div class="scan-line"><div class="slt"><span class="n">${esc(x.p.emoji)} ${esc(x.p.name)}</span><span class="c">${esc(codeOf(x.p))}</span></div>
+      <div class="slb"><button class="sq" data-k="${esc(x.p.id)}" onclick="scanStep(this.dataset.k,-1)">−</button><b style="min-width:1.2em;text-align:center">${x.q}</b><button class="sq" data-k="${esc(x.p.id)}" onclick="scanStep(this.dataset.k,1)">+</button>
       <span class="p">${fmt(x.p.price*x.q)} ج</span></div></div>`).join('') +
     `<div style="display:flex;justify-content:space-between;gap:.5rem;padding-top:.5rem;font-weight:700"><span>الإجمالي</span><span style="color:var(--primary);white-space:nowrap;font-variant-numeric:tabular-nums">${fmt(scanTotal())} ج</span></div></div>`;
 }
@@ -1574,14 +1577,14 @@ function openStockQuick(p){
   box.id='quick-ov';
   box.style.cssText='position:fixed;inset:0;background:rgba(27,38,34,.45);z-index:1800;display:flex;align-items:flex-end';
   box.innerHTML=`<div style="background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:1.1rem;padding-bottom:calc(1.1rem + env(safe-area-inset-bottom))">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem"><b style="font-size:1rem">${p.emoji} ${p.name}</b><span class="code-tag">${codeOf(p)}</span></div>
-    <div style="font-size:.78rem;color:var(--t2);margin-bottom:.9rem">${p.cat} · ${fmt(p.price)} ج</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem"><b style="font-size:1rem">${esc(p.emoji)} ${esc(p.name)}</b><span class="code-tag">${esc(codeOf(p))}</span></div>
+    <div style="font-size:.78rem;color:var(--t2);margin-bottom:.9rem">${esc(p.cat)} · ${fmt(p.price)} ج</div>
     <div style="display:flex;align-items:center;justify-content:space-between;background:var(--primary-t);border-radius:12px;padding:.8rem 1rem;margin-bottom:.9rem">
       <span style="font-size:.85rem;color:var(--t2)">الكمية الحالية</span><b id="quick-q" style="font-size:1.5rem;color:var(--primary)">${cur}</b></div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem">
-      <button class="btn btn-green" onclick="quickAdj('${p.id}',-1)">− ١</button>
-      <button class="btn btn-gold" onclick="quickAdj('${p.id}',1)">+ ١</button>
-      <button class="btn btn-out" onclick="quickSet('${p.id}')">تحديد رقم</button>
+      <button class="btn btn-green" data-k="${esc(p.id)}" onclick="quickAdj(this.dataset.k,-1)">− ١</button>
+      <button class="btn btn-gold" data-k="${esc(p.id)}" onclick="quickAdj(this.dataset.k,1)">+ ١</button>
+      <button class="btn btn-out" data-k="${esc(p.id)}" onclick="quickSet(this.dataset.k)">تحديد رقم</button>
     </div>
     <button class="btn btn-out" style="margin-top:.5rem" onclick="document.getElementById('quick-ov').remove()">إغلاق</button>
   </div>`;
@@ -1614,7 +1617,7 @@ function printLabelsWindow(){
   const prods=allP();
   const cells=prods.map(p=>{
     const q=qrcode(0,'M'); q.addData(codeOf(p)); q.make();
-    return `<div class="lbl">${q.createSvgTag({cellSize:4,margin:0})}<div class="nm">${p.name}</div><div class="pr">${fmt(p.price)} ج</div><div class="cd">${codeOf(p)}</div></div>`;
+    return `<div class="lbl">${q.createSvgTag({cellSize:4,margin:0})}<div class="nm">${esc(p.name)}</div><div class="pr">${fmt(p.price)} ج</div><div class="cd">${esc(codeOf(p))}</div></div>`;
   }).join('');
   const w=window.open('','_blank');
   w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>ملصقات أنوثه</title>
