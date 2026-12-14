@@ -666,9 +666,10 @@ function submitOrder(){
   setCart({}); updateBadge();
   showSuccess(name, ord.id);
 }
+function escS(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] }) }
 function showSuccess(name,oid){
   el('scheckout-body').innerHTML = `<div class="suc-wrap"><div class="suc-ico">🎉</div><div class="suc-h">تم تأكيد طلبك!</div>
-    <div class="suc-p">شكراً لكِ ${name} 🌸<br>رقم طلبك: <strong>#${String(oid).slice(-4)}</strong><br>لو واتساب مافتحش، اضغطي الزرار تحت وابعتيهلنا.<br>هنأكدلك السعر والتوصيل في أقرب وقت.</div>
+    <div class="suc-p">شكراً لكِ ${escS(name)} 🌸<br>رقم طلبك: <strong>#${escS(String(oid).slice(-4))}</strong><br>لو واتساب مافتحش، اضغطي الزرار تحت وابعتيهلنا.<br>هنأكدلك السعر والتوصيل في أقرب وقت.</div>
     <a href="https://wa.me/${SHOP.wa}" target="_blank" rel="noopener" style="display:block;padding:.85rem;border-radius:var(--r2);background:linear-gradient(135deg,#1a9e50,#25d366);color:#fff;font-weight:700;font-size:.9rem;margin-bottom:.6rem">💬 افتحي واتساب</a>
     <button onclick="sGoPage('sg-orders')" style="width:100%;padding:.85rem;border-radius:var(--r2);border:1px solid var(--line);color:var(--t1);font-weight:700;font-size:.9rem;margin-bottom:.6rem">📦 تتبع طلبي</button>
     <button onclick="sGoPage('sg-home')" style="width:100%;padding:.85rem;border-radius:var(--r2);border:1px solid var(--line);color:var(--t2);font-weight:700;font-size:.9rem">🏠 الرئيسية</button></div>`;
