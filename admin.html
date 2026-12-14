@@ -342,7 +342,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v17</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v18</div>
   </div>
 </div>
 
@@ -879,7 +879,7 @@ const rpush = (path,val) => ref(path).push(val);
 const rdel  = path => ref(path).remove();
 
 // In-memory cache (updated by listeners)
-let DATA = { stock:{}, sales:[], txns:[], creds:[], obligs:[], orders:[], custom:[] };
+let DATA = { stock:{}, sales:[], txns:[], creds:[], obligs:[], orders:[], custom:[], stocklog:[] };
 let DATA_READY = false;   // أول ما تيجي أول دفعة مبيعات من Firebase
 function loadingBar(){ return DATA_READY ? '' : '<div class="loadbar">⏳ بيحمّل بيانات المحل… الأرقام لسه مش نهائية</div>' }
 
@@ -932,6 +932,7 @@ function attachListeners(){
   listen('obligs','obligs', v=>v?Object.values(v):[]);
   listen('orders','orders', v=>v?Object.values(v):[]);
   listen('custom','custom', v=>v?Object.values(v):[]);
+  listen('stocklog','stocklog', v=>v?Object.values(v):[]);
   // Init stock for new products
   DEF_PRODS().forEach(async p=>{
     const s = await rget(`stock/${p.id}`);
@@ -1232,7 +1233,7 @@ function renderStock(){
     const okN=prods.length-out-lowN;
     const val=prods.reduce((a,p)=>a+(stock[p.id]||0)*p.price,0);
     const owner=!(ROLE && ROLE.role==='employee');
-    html=`<input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stockQ)}" oninput="stockSearch(this.value)" style="margin-bottom:.5rem">
+    html=`<div style="display:flex;gap:.45rem;margin-bottom:.5rem"><input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stockQ)}" oninput="stockSearch(this.value)" style="margin:0;flex:1;min-width:0"><button class="btn btn-out" style="width:auto;padding:.5rem .8rem;min-height:0;white-space:nowrap;font-size:.8rem" onclick="openReturn()">↩️ مرتجع</button></div>
     <div class="chips">${[['all','الكل '+fmt(prods.length)],['ok','متوفر '+fmt(okN)],['low','قرب يخلص '+fmt(lowN)],['out','نفذ '+fmt(out)]].map(([k,l])=>`<button class="chip ${sFilter===k?'on':''}" onclick="sFilter='${k}';stockLimit=40;renderStock()">${l}</button>`).join('')}</div>
     <div class="stk-meta"><span>${fmt(filtered.length)} صنف معروض</span>${owner?`<span>قيمة المخزون: <b>${fmt(val)} ج</b></span>`:''}</div>
     <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" data-k="${esc(c)}" onclick="sFilter=this.dataset.k;stockLimit=40;renderStock()">${c==='all'?'كل الأقسام':esc(c)}</button>`).join('')}</div>
@@ -1247,7 +1248,11 @@ function renderStock(){
     <div style="background:var(--bg);border:1px solid var(--b);border-radius:var(--r2);padding:.68rem;text-align:center;margin-bottom:.82rem"><span id="pem" style="font-size:1.75rem">👗</span><span id="pnm" style="font-weight:700;margin-right:.5rem;font-size:.9rem">اسم المنتج</span></div>
     <button class="btn btn-gold" onclick="addProd()">💾 حفظ وإضافة للموقع</button></div>`;
   } else {
-    html=`<div class="empty"><div class="eico">📋</div><h3>سجل الحركة</h3><p>كل تعديل في الكميات يُسجَّل في Firebase</p></div>`;
+    const log=(DATA.stocklog||[]).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
+    html=`<div class="card"><div class="ctitle" style="margin-bottom:.2rem">📋 سجل المرتجعات</div><div class="ps" style="margin-bottom:.6rem">كل مرتجع بيتسجل هنا: الكمية والمبلغ والسبب.</div>` +
+      (!log.length?`<div class="empty"><div class="eico">📋</div><h3>مفيش مرتجعات لسه</h3></div>`
+        :log.slice(0,120).map(l=>`<div class="tr t${(l.qty||0)>0?'i':'e'}"><div class="tic">${(l.qty||0)>0?'📥':'📤'}</div><div class="tin"><div class="td">${esc(l.name)}${l.code?' · '+esc(l.code):''}</div><div class="tm">${esc(l.dateStr||'')} ${esc(l.time||'')} · ${l.mode==='credit'?'آجل':'مدفوع'}${l.oblig?' · '+esc(l.oblig):''}${l.note?' · '+esc(l.note):''}${l.by?' · '+esc(l.by):''}</div></div><div class="ta">${(l.qty||0)>0?'+':'−'}${fmt(Math.abs(l.qty||0))}<br><span style="font-size:.68rem;color:var(--t2)">${fmt(l.amount||0)} ج</span></div></div>`).join('')) +
+      `</div><div class="ps" style="margin-top:.6rem;text-align:center;font-size:.72rem">تعديل المخزون اليدوي (زرار + و −) لسه مش بيتسجل هنا.</div>`;
   }
   el('ibody').innerHTML=html;
 }
@@ -1393,8 +1398,8 @@ function attachListeners(){
   listeners.forEach(off=>off());listeners=[];
   const listen=(path,key,transform)=>{
     const r=db.ref(`${CUR}/${path}`);
-    const fn=snap=>{const v=snap.val();DATA[key]=transform?transform(v):(v||[]);if(el('pg-'+({sales:'sales',txns:'acc',creds:'acc',obligs:'acc',orders:'orders',stock:'stock',custom:'stock'}[key]||'dash'))?.classList.contains('active'))({sales:renderSales,txns:renderAcc,creds:renderAcc,obligs:renderAcc,orders:()=>{renderOrders();checkNotifs()},stock:renderStock,custom:renderStock}[key]||renderDash)();renderDash();};
-    r.on('value',fn);listeners.push(()=>r.off('value',fn));
+    const fn=snap=>{const v=snap.val();DATA[key]=transform?transform(v):(v||[]);if(el('pg-'+({sales:'sales',txns:'acc',creds:'acc',obligs:'acc',orders:'orders',stock:'stock',custom:'stock',stocklog:'stock'}[key]||'dash'))?.classList.contains('active'))({sales:renderSales,txns:renderAcc,creds:renderAcc,obligs:renderAcc,orders:()=>{renderOrders();checkNotifs()},stock:renderStock,custom:renderStock,stocklog:renderStock}[key]||renderDash)();renderDash();};
+    r.on('value',fn,()=>{});listeners.push(()=>r.off('value',fn));
   };
   listen('stock','stock',v=>v||{});
   listen('sales','sales',v=>fixKeys(v));
@@ -1403,6 +1408,7 @@ function attachListeners(){
   listen('obligs','obligs',v=>fixKeys(v));
   listen('orders','orders',v=>fixKeys(v));
   listen('custom','custom',v=>fixKeys(v));
+  listen('stocklog','stocklog',v=>fixKeys(v));
   DEF_PRODS().forEach(async p=>{const s=await rget(`stock/${p.id}`);if(s===null)rset(`stock/${p.id}`,100)});
 }
 
@@ -1568,6 +1574,115 @@ async function recordSaleMulti(){
   sPay='cash';
   toast(`✅ تم — ${fmt(total)} ج (${items.length} صنف)`,'g');
   sTab=0; renderSales();
+}
+
+
+/* ── مرتجع: بينزل من المخزون، وبينزل من الفلوس (الخزنة أو الالتزامات) في نفس الكتابة ── */
+let rtTouched = false, rtMode = 'cash';
+function closeReturn(){ const b=el('ret-ov'); if(b) b.remove() }
+function setRMode(m){
+  rtMode = (m==='credit') ? 'credit' : 'cash';
+  [['cash','tcash'],['credit','tcred']].forEach(([k,cls])=>{
+    const b=el('rt-'+k); if(!b) return;
+    b.className='to2 '+cls+(rtMode===k?' sel':'');
+  });
+  rtHint();
+}
+function openObligs(){ return (DATA.obligs||[]).filter(o=>!o.done && (o.remaining||0)>0) }
+function rtHint(){
+  const sel=el('rt-prod'), q=parseInt(el('rt-qty')?.value)||0, h=el('rt-hint'), amt=el('rt-amt');
+  const obWrap=el('rt-obwrap'), obSel=el('rt-ob');
+  if(obWrap) obWrap.style.display = rtMode==='credit' ? 'block' : 'none';
+  if(!sel||!h) return;
+  const p=allP().find(x=>String(x.id)===String(sel.value));
+  const cur=p?((DATA.stock||{})[p.id]||0):0;
+  if(amt && !rtTouched && p && q>0) amt.value=String(Math.round(q*p.price));
+  const after=cur-q;
+  if(after<0){ h.style.display='block'; h.innerHTML=`<span style="color:var(--red)">المخزون ${fmt(cur)} بس — مش ينفع ترجع ${fmt(q)}</span>`; return }
+  const money=parseFloat(el('rt-amt')?.value)||0;
+  let mtxt;
+  if(rtMode==='credit'){
+    const open=openObligs();
+    const ob=obSel ? open.find(o=>String(o._key)===String(obSel.value)) : null;
+    mtxt = open.length ? (ob ? `هينزل من التزام «${esc(ob.name)}» — المتبقي ${fmt(ob.remaining)} ج` : 'اختار الالتزام اللي هينزل منه') : 'مفيش التزامات مسجلة';
+  } else {
+    mtxt = `هينزل من خزنة اليوم ${fmt(money)} ج`;
+  }
+  h.style.display='block';
+  h.innerHTML=`<span>المخزون: ${fmt(cur)}${q>0?' ← '+fmt(after):''}${p?' · سعر القطعة '+fmt(p.price)+' ج':''}</span><br><span style="font-size:.8rem">${mtxt}</span>`;
+}
+function openReturn(){
+  const prods=allP();
+  if(!prods.length){ toast('مفيش أصناف في المخزون','r'); return }
+  const open=openObligs();
+  const box=document.createElement('div');
+  box.id='ret-ov';
+  box.style.cssText='position:fixed;inset:0;background:rgba(27,38,34,.45);z-index:1800;display:flex;align-items:flex-end';
+  box.innerHTML=`<div style="background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:1.1rem;padding-bottom:calc(1.1rem + env(safe-area-inset-bottom));max-height:88vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem"><b style="font-size:1rem">↩️ مرتجع</b><button onclick="closeReturn()" style="color:var(--t2);font-size:1.1rem">✕</button></div>
+    <div class="fg"><label class="fl">📦 الصنف</label><select class="fs" id="rt-prod" onchange="rtHint()">${prods.map(p=>`<option value="${esc(p.id)}">${esc(p.emoji)} ${esc(p.name)} — ${esc(codeOf(p))}</option>`).join('')}</select></div>
+    <div class="frow"><div class="fg"><label class="fl">🔢 الكمية</label><input class="fi" type="number" id="rt-qty" value="1" min="1" oninput="rtHint()"></div><div class="fg"><label class="fl">💰 المبلغ المرتجع (ج)</label><input class="fi" type="number" id="rt-amt" min="0" placeholder="0" oninput="rtTouched=true;rtHint()"></div></div>
+    <div class="fg"><label class="fl">💳 البضاعة دي كانت متدفوعة ولا آجل؟</label><div class="tg"><button class="to2 tcash sel" id="rt-cash" onclick="setRMode('cash')">💵<br>مدفوع</button><button class="to2 tcred" id="rt-credit" onclick="setRMode('credit')">📒<br>آجل</button></div></div>
+    <div class="fg" id="rt-obwrap" style="display:none"><label class="fl">📋 ينزل من أنهي التزام؟</label>${open.length
+      ? `<select class="fs" id="rt-ob" onchange="rtHint()">${open.map(o=>`<option value="${esc(o._key)}">${esc(o.name)} — متبقي ${fmt(o.remaining)} ج</option>`).join('')}</select>`
+      : `<div class="ps" style="color:var(--red)">مفيش التزامات مسجلة — سجّل الالتزام الأول من الحسابات</div>`}</div>
+    <div class="fg"><label class="fl">📝 ملاحظة (اختياري)</label><input class="fi" id="rt-note" placeholder="سبب المرتجع"></div>
+    <div class="prevbox" id="rt-hint" style="display:none"></div>
+    <button class="btn btn-gold" id="rt-save" onclick="doReturn()">✅ تسجيل المرتجع</button>
+  </div>`;
+  box.addEventListener('click',e=>{ if(e.target===box) closeReturn() });
+  document.body.appendChild(box);
+  rtTouched=false; rtMode='cash';
+  rtHint();
+}
+async function doReturn(){
+  const sel=el('rt-prod'); if(!sel) return;
+  const id=String(sel.value||'');
+  const qty=parseInt(el('rt-qty')?.value)||0;
+  const amt=parseFloat(el('rt-amt')?.value);
+  const note=(el('rt-note')?.value||'').trim();
+  const p=allP().find(x=>String(x.id)===id);
+  const btn=el('rt-save');
+  if(!p){ toast('اختر الصنف','r'); return }
+  if(!qty||qty<=0){ toast('أدخل كمية صحيحة','r'); return }
+  if(isNaN(amt)||amt<0){ toast('أدخل المبلغ المرتجع','r'); return }
+  if(btn) btn.disabled=true;
+  const fail=(m)=>{ if(btn) btn.disabled=false; toast(m,'r') };
+  try{
+    const cur=(await rget(`stock/${id}`))||0;
+    if(qty>cur) return fail(`المخزون الحالي ${fmt(cur)} بس — مش ينفع ترجع ${fmt(qty)}`);
+    const newQ=cur-qty;
+    const now=ts(), dateStr=dStr();
+    const hhmm=new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+    const log={ts:now,dateStr,time:hhmm,prodId:id,name:p.name,code:codeOf(p),qty:-qty,stockBefore:cur,stockAfter:newQ,reason:'مرتجع بضاعة',mode:rtMode,note,amount:amt,by:(ROLE&&ROLE.name)||''};
+    const upd={};
+    upd[`${CUR}/stocklog/${db.ref(`${CUR}/stocklog`).push().key}`]=log;
+    upd[`${CUR}/stock/${id}`]=newQ;
+    let msg='';
+    if(rtMode==='credit'){
+      const obKey=el('rt-ob')?.value||'';
+      const open=openObligs();
+      const ob=open.find(o=>String(o._key)===String(obKey));
+      if(!ob) return fail('مفيش التزام مسجل تنزل منه');
+      const curRem=(await rget(`obligs/${obKey}/remaining`))||0;
+      if(amt>curRem) return fail(`المبلغ أكبر من المتبقي في الالتزام (${fmt(curRem)} ج)`);
+      const newRem=Math.max(0,curRem-amt);
+      upd[`${CUR}/obligs/${obKey}/remaining`]=newRem;
+      upd[`${CUR}/obligs/${obKey}/done`]=newRem<=0;
+      log.oblig=ob.name; log.obligKey=obKey;
+      msg=`✅ مرتجع ${fmt(qty)} قطعة — ${fmt(amt)} ج نزلت من التزام «${ob.name}»`;
+    } else {
+      upd[`${CUR}/txns/${db.ref(`${CUR}/txns`).push().key}`]={ts:now,dateStr,desc:'مرتجع بضاعة — '+p.name,amount:amt,type:'expense'};
+      msg=`✅ مرتجع ${fmt(qty)} قطعة — ${fmt(amt)} ج نزلت من خزنة اليوم`;
+    }
+    await db.ref().update(upd);
+    closeReturn();
+    toast(msg+` — المخزون بقى ${fmt(newQ)}`,'g');
+    renderStock();
+  }catch(e){
+    const c=(e&&(e.code||e.message))||'';
+    fail(/permission|denied/i.test(c) ? 'مش قادر أسجل المرتجع — محتاج صلاحية على السجل' : ('مش قادر أسجل المرتجع ('+c+')'));
+  }
 }
 
 /* ── stock quick panel after a scan ── */
