@@ -395,7 +395,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v48</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v49</div>
   </div>
 </div>
 
@@ -1940,9 +1940,17 @@ async function syncPublicLabels(p){
 /* كتالوج المتجر: public/p_<id> — الاسم والسعر والمقاسات والألوان والإتاحة والكمية بس.
    مفيش تكلفة ولا مورد ولا أي حاجة تانية. لو الكتابة اترفضت بنعديها بهدوء. */
 const PUB_CAT='p_';
+/* الإتاحة بكلام بس — العدد الحقيقي بيفضل جوه التطبيق ومش بيتنشر */
+function pubAvail(q){
+  const n=Number(q);
+  if(!(n>0)) return 'نفذ';
+  if(n<3) return 'العدد محدود جدًا';
+  if(n<5) return 'العدد محدود';
+  return 'متاح';
+}
 function pubCatRecord(p){
   const q=Number((DATA.stock||{})[p.id])||0;
-  return Object.assign(pubRecord(p), {q:q, b:String(CUR||''), pid:String(p.id), kind:'prod'});
+  return Object.assign(pubRecord(p), {av:pubAvail(q), b:String(CUR||''), pid:String(p.id), kind:'prod'});
 }
 async function syncPublicCatalog(p){
   if(!p) return 0;
