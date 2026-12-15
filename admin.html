@@ -263,8 +263,8 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 @media (max-width:430px){.tdate{display:none}.tright{gap:.5rem}.topbar{padding:.65rem .8rem}}
 #fab-scan{position:fixed;bottom:calc(5.2rem + env(safe-area-inset-bottom));left:1rem;width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;font-size:1.45rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(14,95,74,.35);z-index:160;border:2px solid #fff}
 #fab-scan:active{transform:scale(.94)}
-#scan-ov{display:none;position:fixed;inset:0;background:var(--bg,#FAF6EF);z-index:2000;flex-direction:column;align-items:center;justify-content:flex-start;padding:1rem;gap:.7rem;overflow:auto}
-#scan-ov .sv{width:100%;max-width:520px;border-radius:16px;overflow:hidden;background:#0B1F19;position:relative;aspect-ratio:4/3;box-shadow:0 10px 30px rgba(14,95,74,.18)}
+#scan-ov{display:none;position:fixed;inset:0;background:var(--bg,#FAF6EF);z-index:2000;flex-direction:column;align-items:center;justify-content:flex-start;padding:1rem;padding-bottom:calc(.8rem + env(safe-area-inset-bottom));gap:.7rem;overflow:hidden}
+#scan-ov .sv{flex:0 0 auto;width:100%;max-width:520px;border-radius:16px;overflow:hidden;background:#0B1F19;position:relative;aspect-ratio:4/3;box-shadow:0 10px 30px rgba(14,95,74,.18)}
 #scan-video{width:100%;height:100%;object-fit:cover}
 #scan-ov .frame{position:absolute;inset:14%;border:3px solid var(--primary,#0E5F4A);border-radius:14px;pointer-events:none}
 #pg-stock .lblrow{display:flex;align-items:center;gap:.4rem;margin-top:.35rem}
@@ -274,7 +274,12 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 #pg-stock .lblqr svg{width:100%;height:100%;display:block}
 #qr-big svg{width:100%;height:auto;display:block}
 #scan-msg{color:var(--t1,#2A2118);font-size:.85rem;text-align:center;min-height:2.4em;line-height:1.5;font-weight:600}
-#scan-list{width:100%;max-width:520px;overflow:auto;flex:1;min-height:64px}
+#scan-list{width:100%;max-width:520px;overflow:auto;flex:1;min-height:56px}
+#scan-commit{display:none;width:100%;max-width:520px;gap:.5rem;align-items:stretch}
+#scan-commit.on{display:flex}
+#scan-done{flex:1;padding:.85rem 1rem;border-radius:12px;border:none;background:var(--primary,#0E5F4A);color:#fff;font-weight:800;font-size:.95rem;box-shadow:0 6px 18px rgba(14,95,74,.28)}
+#scan-done:disabled{opacity:.6}
+#scan-clear{padding:.85rem .8rem;border-radius:12px;border:1px solid var(--b2,#D6C9B4);background:#fff;color:var(--t2,#6B6152);font-weight:700;font-size:.78rem}
 #scan-lines-ov .scan-lines{margin-bottom:0}
 .sline{display:flex;align-items:center;gap:.5rem;background:var(--card,#fff);color:var(--t1,#2A2118);border:1px solid var(--b2,#D6C9B4);border-radius:10px;padding:.55rem .7rem;margin-bottom:.4rem;font-size:.8rem}
 .sline .g{flex:1}
@@ -349,7 +354,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v39</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v40</div>
   </div>
 </div>
 
@@ -596,7 +601,11 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
   <div id="scan-list"><div id="scan-lines-ov"></div></div>
   <div class="scan-in">
     <input id="scan-manual" placeholder="أو اكتب الكود: L01" dir="ltr" onkeydown="if(event.key==='Enter')manualCode()">
-    <button onclick="manualCode()">إضافة</button>
+    <button onclick="manualCode()">➕ ضيف الكود</button>
+  </div>
+  <div id="scan-commit">
+    <button id="scan-done" onclick="commitScanSale()">✅ إتمام البيع</button>
+    <button id="scan-clear" onclick="clearScanCart()">🧺 تفريغ</button>
   </div>
   <canvas id="scan-canvas" style="display:none"></canvas>
 </div>
@@ -1384,8 +1393,8 @@ function showLabelQr(code){
 function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
 // كل تعديل يدوي على المخزون بيتسجل في سجل الحركة بنفس شكل سطر المرتجع
 async function logStockMove(p, before, after){
-  // القواعد بتسمح للمالك بس يكتب في stocklog — الموظف مش بنحاول أصلاً عشان مايطلعش خطأ
-  if(!(ROLE && ROLE.role === 'owner')) return;
+  // بنسجّل لكل الحسابات. لو القواعد المنشورة لسه مش سامحة للموظف، الكتابة بترجع مرفوضة
+  // وبنعديها بهدوء — تعديل المخزون نفسه بيكمل عادي.
   try{
     const now=ts(), dateStr=dStr();
     const time=new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
@@ -1783,10 +1792,16 @@ function scanLoop(){
   };
   scanRAF=requestAnimationFrame(tick);
 }
-function manualCode(){ const v=el('scan-manual').value; if(v){ onCode(v); el('scan-manual').value='' } }
-function onCode(raw){
+function manualCode(){
+  const inp=el('scan-manual'); if(!inp) return;
+  const v=String(inp.value||'').trim();
+  if(!v){ scanMsg('اكتب الكود في الخانة الأول (مثال: L01) وبعدين دوس «ضيف الكود»', true); try{ inp.focus() }catch(e){} return }
+  inp.value='';
+  onCode(v, true);   // الكتابة اليدوية مقصودة — مش داخلة في قفل الكاميرا
+}
+function onCode(raw, manual){
   const c=normCode(raw), now=Date.now();
-  if(c===scanLast && now-scanLastAt<1500) return;
+  if(!manual && c===scanLast && now-scanLastAt<1500) return;
   const p=findByCode(raw);
   if(!p){ scanLast=c; scanLastAt=now; scanMsg('مفيش صنف بالكود: '+raw, true); scanBindOffer(c); return }
   scanBindHide();
@@ -2004,6 +2019,7 @@ function renderScanLines(){
   const items=scanCartItems(), html=scanLinesHTML();
   boxes.forEach(b=>{ b.innerHTML = html || (b.id==='scan-lines-ov' ? '<div class="sline" style="justify-content:center;color:var(--t2)">لسه مفيش أصناف — امسح كود أو اكتبه تحت</div>' : '') });
   const tb=el('stotv'); if(tb && items.length){ tb.parentElement.style.display='block'; tb.textContent='الإجمالي: '+fmt(scanTotal())+' جنيه' }
+  try{ scanCommitBar() }catch(e){}
 }
 function scanStep(id,d){
   const k=String(id); saleCart[k]=(saleCart[k]||0)+d;
@@ -2011,6 +2027,41 @@ function scanStep(id,d){
   renderScanLines();
 }
 function clearScanCart(){ saleCart={}; renderScanLines() }
+/* الزرار الوحيد اللي بينهي المسح: بيسجّل القطع كاش من غير ما تسيب الشاشة،
+   بيقفل السكانر، وبيقول الإجمالي. */
+async function commitScanSale(){
+  const items=scanCartItems();
+  if(!items.length){ scanMsg('لسه مفيش أصناف ممسوحة — امسح كود الأول', true); return }
+  const b=el('scan-done');
+  if(b && b.disabled) return;
+  const total=scanTotal(), pay=sPay||'cash';
+  if(b){ b.disabled=true; b.textContent='⏳ بنسجّل...' }
+  let bad=0;
+  for(const x of items){
+    try{
+      await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type:'cash',pay,client:'',note:'QR '+codeOf(x.p),prodId:x.p.id});
+      const curQ=(await rget(`stock/${x.p.id}`))||0;
+      const newQ=Math.max(0,curQ-x.q);
+      await rset(`stock/${x.p.id}`, newQ);
+      await logStockMove(x.p, curQ, newQ);
+    }catch(e){ bad++ }
+  }
+  if(b) b.disabled=false;
+  if(bad){ scanCommitBar(); scanMsg('مش عارف أسجّل '+bad+' صنف — جرّب تاني', true); return }
+  clearScanCart();
+  closeScan();
+  toast(`✅ تم البيع — ${fmt(total)} ج`,'g');
+  sTab=0;
+  try{ renderSales() }catch(e){}
+}
+function scanCommitBar(){
+  const bar=el('scan-commit'), b=el('scan-done');
+  if(!bar||!b) return;
+  const items=scanCartItems(), n=items.reduce((a,x)=>a+x.q,0);
+  if(scanMode!=='sale' || !n){ bar.classList.remove('on'); return }
+  b.textContent=`✅ إتمام البيع كاش — ${fmt(scanTotal())} ج`;
+  bar.classList.add('on');
+}
 async function confirmSale(){
   if(scanCartItems().length) return recordSaleMulti();
   return recordSale();
