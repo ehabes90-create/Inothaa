@@ -297,7 +297,14 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 #scan-card .sline2:last-of-type{border-bottom:none}
 #scan-card .sline2 span{color:var(--t2,#6B6152)}
 #scan-card .sline2 b{color:var(--t1,#2A2118)}
+.pickgrid{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.15rem}
+.pchip{padding:.4rem .6rem;border-radius:999px;border:1px solid var(--b2,#D6C9B4);background:#fff;color:var(--t1,#2A2118);font-weight:700;font-size:.78rem;display:inline-flex;align-items:center;gap:.3rem;line-height:1.2}
+.pchip.on{background:var(--primary,#0E5F4A);border-color:var(--primary,#0E5F4A);color:#fff}
+.pchip .sw{width:.78rem;height:.78rem;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:0 0 auto}
+.pchip.add{border-style:dashed;color:var(--t2,#6B6152);background:transparent}
+.pchip .x{font-size:.7rem;opacity:.8;margin-inline-start:.15rem}
 #scan-card .pickrow{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.2rem}
+#scan-card .pick .sw{width:.85rem;height:.85rem;border-radius:50%;border:1px solid rgba(0,0,0,.18);display:inline-block;vertical-align:-1px;margin-inline-end:.25rem}
 #scan-card .pick{padding:.5rem .8rem;border-radius:10px;border:1px solid var(--b2,#D6C9B4);background:#fff;color:var(--t1,#2A2118);font-weight:700;font-size:.85rem;min-width:2.6rem}
 #scan-card .pick.sel{background:var(--primary,#0E5F4A);border-color:var(--primary,#0E5F4A);color:#fff}
 #scan-card .sacts{display:flex;gap:.5rem;margin-top:.7rem;align-items:stretch}
@@ -386,7 +393,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v43</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v44</div>
   </div>
 </div>
 
@@ -1362,7 +1369,8 @@ function renderStock(){
     <div class="fg"><label class="fl">📝 اسم المنتج *</label><input class="fi" id="nn" placeholder="اسم المنتج" oninput="el('pnm').textContent=this.value||'اسم المنتج'"></div>
     <div class="fg"><label class="fl">🏷️ الكود على الملصق (اختياري)</label><input class="fi" id="ncode" placeholder="مثال: ONO-0001" dir="ltr" autocapitalize="characters"></div>
     <div class="frow"><div class="fg"><label class="fl">💰 سعر البيع *</label><input class="fi" type="number" id="npr" placeholder="0"></div><div class="fg"><label class="fl">🔢 الكمية الأولية *</label><input class="fi" type="number" id="nq" placeholder="0"></div></div>
-    <div class="frow"><div class="fg"><label class="fl">📏 المقاسات</label><input class="fi" id="nsizes" placeholder="S, M, L, XL" dir="ltr"></div><div class="fg"><label class="fl">🎨 الألوان</label><input class="fi" id="ncolors" placeholder="أسود, كحلي"></div></div>
+    <div class="fg"><label class="fl">📏 المقاسات <span class="ps" id="add-sizes-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="add-sizes-box"></div></div>
+    <div class="fg"><label class="fl">🎨 الألوان <span class="ps" id="add-colors-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="add-colors-box"></div></div>
     <div class="frow"><div class="fg"><label class="fl">⚠️ حد التنبيه</label><input class="fi" type="number" id="na" value="5"></div><div class="fg"><label class="fl">📂 الفئة *</label><select class="fs" id="ncat">${cats.map(c=>`<option>${c}</option>`).join('')}</select></div></div>
     <div class="fg"><label class="fl">🎨 أيقونة</label><div class="epick" id="epick">${['👗','👚','👖','🎀','🖤','✨','🌸','👘','🧕','💜','🤍','🌙','💃','👕','🕊️','💎','🌺','🏃'].map((e,i)=>`<button class="ep ${i===0?'on':''}" onclick="pickEm('${e}',this)">${e}</button>`).join('')}</div><input type="hidden" id="nem" value="👗"></div>
     <div style="background:var(--bg);border:1px solid var(--b);border-radius:var(--r2);padding:.68rem;text-align:center;margin-bottom:.82rem"><span id="pem" style="font-size:1.75rem">👗</span><span id="pnm" style="font-weight:700;margin-right:.5rem;font-size:.9rem">اسم المنتج</span></div>
@@ -1375,6 +1383,7 @@ function renderStock(){
       `</div><div class="ps" style="margin-top:.6rem;text-align:center;font-size:.72rem">كل تعديل يدوي (+ و − أو الكمية بالظبط) بيتسجل هنا بفرقه.</div>`;
   }
   el('ibody').innerHTML=html;
+  if(iTab===1) renderFormPicks();   // شرائح المقاسات والألوان في نموذج الإضافة
 }
 function stockFiltered(){
   const stock=DATA.stock||{},prods=allP(),q=stockQ.trim();
@@ -1478,11 +1487,12 @@ async function addProd(){
     code=wanted;
   }
   const prod={id:'c'+ts(),code,name,price,alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗',
-    sizes:splitList(el('nsizes')?.value||'').join(', '), colors:splitList(el('ncolors')?.value||'').join(', ')};
+    sizes:FORM_PICK.add.sizes.join(', '), colors:FORM_PICK.add.colors.join(', ')};
   await rpush('custom',prod);
   await rset(`stock/${prod.id}`,qty);
   DATA.stock=Object.assign({}, DATA.stock||{}, {[prod.id]:qty});
   syncPublicLabels(prod);
+  FORM_PICK.add.sizes=[]; FORM_PICK.add.colors=[];
   toast(`✅ "${name}" أُضيف للموقع فوراً`,'g');iTab=0;renderStock();
 }
 
@@ -1668,6 +1678,57 @@ const findByCode = c => {
   if(hit && hit.prodId){ const bp = allP().find(p=>String(p.id)===String(hit.prodId)); if(bp) return bp }
   return allP().find(p=>normCode(p.code)===k) || allP().find(p=>String(p.id)===k) || null;
 };
+/* ── مقاسات وألوان جاهزة للاختيار باللمس ── */
+const SIZE_PRESETS = ['XS','S','M','L','XL','2XL','3XL','4XL','5XL'];
+const COLOR_PRESETS = [
+  ['أسود','#111111'],['أبيض','#FFFFFF'],['بيج','#D9C4A3'],['كريمي','#F3E7CE'],['رمادي','#9E9E9E'],
+  ['كحلي','#1B2A4A'],['أزرق','#2C6FB5'],['سماوي','#7FC7E8'],['أخضر','#2E7D4F'],['زيتي','#6B7A3A'],
+  ['أصفر','#F2C230'],['برتقالي','#E88A2E'],['أحمر','#C62828'],['نبيتي','#7B1E3A'],['وردي','#E88BB0'],
+  ['موف','#B39DDB'],['بنفسجي','#6A3FA0'],['بني','#6B4A2F'],['ذهبي','#C9A227'],['فضي','#C0C0C0']
+];
+const MAX_PICKS = 12;
+const colorHex = (name) => { const hit=COLOR_PRESETS.find(c=>c[0]===String(name||'').trim()); return hit?hit[1]:'' };
+/* حالة كل نموذج: نموذج الإضافة ونموذج التعديل كل واحد لوحده */
+const FORM_PICK = { add:{sizes:[],colors:[]}, edit:{sizes:[],colors:[]} };
+function pickBoxHTML(scope, kind, selected){
+  const sel = selected || [];
+  const presets = kind==='sizes' ? SIZE_PRESETS.map(x=>[x,'']) : COLOR_PRESETS;
+  const extra = sel.filter(v=>!presets.some(c=>c[0]===v));
+  const chip = (v,hex,on) => `<button type="button" class="pchip${on?' on':''}" data-scope="${scope}" data-kind="${kind}" data-v="${esc(v)}" onclick="pickToggle('${scope}','${kind}',this.dataset.v)">${hex?`<span class="sw" style="background:${esc(hex)}"></span>`:''}${esc(v)}</button>`;
+  return presets.map(c=>chip(c[0],c[1],sel.includes(c[0]))).join('')
+    + extra.map(v=>`<button type="button" class="pchip on" data-scope="${scope}" data-kind="${kind}" data-v="${esc(v)}" onclick="pickToggle('${scope}','${kind}',this.dataset.v)">${colorHex(v)?`<span class="sw" style="background:${esc(colorHex(v))}"></span>`:''}${esc(v)}<span class="x">✕</span></button>`).join('')
+    + `<button type="button" class="pchip add" onclick="pickCustom('${scope}','${kind}')">➕ ${kind==='sizes'?'إضافة مقاس':'إضافة لون'}</button>`;
+}
+function renderPickBox(scope, kind){
+  const box = el(scope+'-'+kind+'-box'); if(!box) return;
+  box.innerHTML = pickBoxHTML(scope, kind, FORM_PICK[scope][kind]);
+  const cnt = el(scope+'-'+kind+'-cnt');
+  if(cnt) cnt.textContent = FORM_PICK[scope][kind].length ? FORM_PICK[scope][kind].join(' · ') : 'مفيش اختيار';
+}
+function renderFormPicks(){
+  ['add','edit'].forEach(sc=>{ ['sizes','colors'].forEach(k=>renderPickBox(sc,k)) });
+}
+function pickToggle(scope, kind, v){
+  const list = FORM_PICK[scope][kind];
+  const i = list.indexOf(v);
+  if(i>-1) list.splice(i,1);
+  else {
+    if(list.length >= MAX_PICKS){ toast(`الحد ${MAX_PICKS} ${kind==='sizes'?'مقاس':'لون'} للصنف الواحد`,'r'); return }
+    list.push(v);
+  }
+  renderPickBox(scope, kind);
+}
+function pickCustom(scope, kind){
+  const list = FORM_PICK[scope][kind];
+  if(list.length >= MAX_PICKS){ toast(`الحد ${MAX_PICKS} ${kind==='sizes'?'مقاس':'لون'} للصنف الواحد`,'r'); return }
+  const v = (prompt(kind==='sizes'?'اكتب المقاس (مثال: 40 أو مقاس خاص)':'اكتب اسم اللون')||'').trim();
+  if(!v) return;
+  const norm = kind==='sizes' ? normSize(v) : v;
+  if(list.some(x=>x.toLowerCase()===norm.toLowerCase())) return;
+  list.push(norm);
+  renderPickBox(scope, kind);
+}
+
 /* ── المقاسات والألوان: نص بفواصل، بنقسّمه ونشيل الفراغات والتكرار ── */
 function splitList(v){
   const raw = Array.isArray(v) ? v.join(',') : String(v==null?'':v);
@@ -1925,7 +1986,8 @@ function editProd(id){
     <div class="fg"><label class="fl">📝 الاسم</label><input class="fi" id="pe-name" value="${esc(p.name)}"></div>
     <div class="frow"><div class="fg"><label class="fl">💰 السعر</label><input class="fi" type="number" id="pe-price" value="${esc(p.price)}"></div><div class="fg"><label class="fl">📂 الفئة</label><select class="fs" id="pe-cat">${CATS.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
     <div class="fg"><label class="fl">🔖 كود الصنف نفسه</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
-    <div class="frow"><div class="fg"><label class="fl">📏 المقاسات</label><input class="fi" id="pe-sizes" value="${esc(sizesOf(p).join(', '))}" placeholder="S, M, L" dir="ltr"></div><div class="fg"><label class="fl">🎨 الألوان</label><input class="fi" id="pe-colors" value="${esc(colorsOf(p).join(', '))}" placeholder="أسود, كحلي"></div></div>
+    <div class="fg"><label class="fl">📏 المقاسات <span class="ps" id="edit-sizes-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-sizes-box"></div></div>
+    <div class="fg"><label class="fl">🎨 الألوان <span class="ps" id="edit-colors-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-colors-box"></div></div>
     <div class="fg" style="background:var(--bg);border:1px solid var(--b);border-radius:12px;padding:.6rem">
       <label class="fl">🏷️ ملصق الصنف</label>
       <div id="pe-lbl" style="font-family:monospace;font-size:.8rem;font-weight:700;margin-bottom:.45rem">${labelCodeOf(p) ? 'مربوط بـ ' + esc(labelCodeOf(p)) : 'من غير ملصق'}</div>
@@ -1940,6 +2002,9 @@ function editProd(id){
   </div>`;
   box.addEventListener('click',e=>{ if(e.target===box) closeProdEdit() });
   document.body.appendChild(box);
+  FORM_PICK.edit.sizes = sizesOf(p).slice(0, MAX_PICKS);
+  FORM_PICK.edit.colors = colorsOf(p).slice(0, MAX_PICKS);
+  renderPickBox('edit','sizes'); renderPickBox('edit','colors');
 }
 async function bindLabelTo(prodId){
   const p = allP().find(x=>String(x.id)===String(prodId)); if(!p) return;
@@ -1982,7 +2047,7 @@ async function saveProdEdit(id){
   if(!name){ toast('الاسم مطلوب','r'); return }
   if(!price||price<=0){ toast('السعر مش صح','r'); return }
   if(code && allP().some(x=>String(x.id)!==String(id) && normCode(x.code)===code)){ toast('الكود ده مستخدم على صنف تاني','r'); return }
-  const sizes=splitList(el('pe-sizes')?.value||'').join(', '), colors=splitList(el('pe-colors')?.value||'').join(', ');
+  const sizes=FORM_PICK.edit.sizes.join(', '), colors=FORM_PICK.edit.colors.join(', ');
   const patch={name,price,cat,code:code||p.code,sizes,colors};
   try{
     if(p._key) await db.ref(`${CUR}/custom/${p._key}`).update(patch);
@@ -2219,7 +2284,7 @@ function showPickCard(p){
   box.innerHTML=`<div class="scard">
     <div class="sch"><b>📦 ${esc(p.name)}</b><button onclick="closeScanCard()" aria-label="قفل">✕</button></div>
     ${sizes.length?`<div class="fg"><label class="fl">📏 المقاس</label><div class="pickrow" id="pick-size">${sizes.map(z=>`<button class="pick" data-v="${esc(z)}" onclick="pickOne('size',this.dataset.v)">${esc(z)}</button>`).join('')}</div></div>`:''}
-    ${colors.length?`<div class="fg"><label class="fl">🎨 اللون</label><div class="pickrow" id="pick-color">${colors.map(c=>`<button class="pick" data-v="${esc(c)}" onclick="pickOne('color',this.dataset.v)">${esc(c)}</button>`).join('')}</div></div>`:''}
+    ${colors.length?`<div class="fg"><label class="fl">🎨 اللون</label><div class="pickrow" id="pick-color">${colors.map(c=>`<button class="pick" data-v="${esc(c)}" onclick="pickOne('color',this.dataset.v)">${colorHex(c)?`<span class="sw" style="background:${esc(colorHex(c))}"></span>`:''}${esc(c)}</button>`).join('')}</div></div>`:''}
     <div class="sacts">
       <button class="btn btn-gold" id="pick-add" data-k="${esc(p.id)}" onclick="pickAdd(this.dataset.k)">➕ أضف للبيع</button>
       <button class="btn btn-out" style="flex:0 0 auto" onclick="closeScanCard()">قفل</button>
