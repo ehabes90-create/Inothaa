@@ -342,7 +342,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v27</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v28</div>
   </div>
 </div>
 
@@ -958,14 +958,18 @@ function attachListeners(){
     });
     listeners.push(() => r.off('value', fn));
   };
-  listen('stock','stock', v=>v||{});
-  listen('sales','sales', v=>{ DATA_READY=true; return v?Object.values(v):[] });
-  listen('txns','txns', v=>v?Object.values(v):[]);
-  listen('creds','creds', v=>v?Object.values(v):[]);
-  listen('obligs','obligs', v=>v?Object.values(v):[]);
-  listen('orders','orders', v=>v?Object.values(v):[]);
-  listen('custom','custom', v=>v?Object.values(v):[]);
-  listen('stocklog','stocklog', v=>v?Object.values(v):[]);
+  // الموظف مسموح له يقرا stock و creds و custom بس — أي مستمع تاني بيرجع permission denied
+  const canRead = k => (ROLE && ROLE.role === 'owner') || ['stock','creds','custom'].indexOf(k) > -1;
+  if(canRead('stock')) listen('stock','stock', v=>v||{});
+  if(canRead('sales')) listen('sales','sales', v=>{ DATA_READY=true; return v?Object.values(v):[] });
+  if(canRead('txns')) listen('txns','txns', v=>v?Object.values(v):[]);
+  if(canRead('creds')) listen('creds','creds', v=>v?Object.values(v):[]);
+  if(canRead('obligs')) listen('obligs','obligs', v=>v?Object.values(v):[]);
+  if(canRead('orders')) listen('orders','orders', v=>v?Object.values(v):[]);
+  if(canRead('custom')) listen('custom','custom', v=>v?Object.values(v):[]);
+  if(canRead('stocklog')) listen('stocklog','stocklog', v=>v?Object.values(v):[]);
+  // الموظف مالوش مبيعات يقراها، فجاهزية البيانات بتتحدد من دوره مش من مستمع المبيعات
+  if(ROLE && ROLE.role !== 'owner') DATA_READY = true;
   // Init stock for new products
   DEF_PRODS().forEach(async p=>{
     const s = await rget(`stock/${p.id}`);
@@ -1441,14 +1445,17 @@ function attachListeners(){
     const fn=snap=>{const v=snap.val();DATA[key]=transform?transform(v):(v||[]);if(el('pg-'+({sales:'sales',txns:'acc',creds:'acc',obligs:'acc',orders:'orders',stock:'stock',custom:'stock',stocklog:'stock'}[key]||'dash'))?.classList.contains('active'))({sales:renderSales,txns:renderAcc,creds:renderAcc,obligs:renderAcc,orders:()=>{renderOrders();checkNotifs()},stock:renderStock,custom:renderStock,stocklog:renderStock}[key]||renderDash)();renderDash();};
     r.on('value',fn,()=>{});listeners.push(()=>r.off('value',fn));
   };
-  listen('stock','stock',v=>v||{});
-  listen('sales','sales',v=>fixKeys(v));
-  listen('txns','txns',v=>fixKeys(v));
-  listen('creds','creds',v=>fixKeys(v));
-  listen('obligs','obligs',v=>fixKeys(v));
-  listen('orders','orders',v=>fixKeys(v));
-  listen('custom','custom',v=>fixKeys(v));
-  listen('stocklog','stocklog',v=>fixKeys(v));
+  // نفس القاعدة: الموظف بيقرا stock و creds و custom بس
+  const canRead=(k)=>(ROLE&&ROLE.role==='owner')||['stock','creds','custom'].indexOf(k)>-1;
+  if(canRead('stock')) listen('stock','stock',v=>v||{});
+  if(canRead('sales')) listen('sales','sales',v=>fixKeys(v));
+  if(canRead('txns')) listen('txns','txns',v=>fixKeys(v));
+  if(canRead('creds')) listen('creds','creds',v=>fixKeys(v));
+  if(canRead('obligs')) listen('obligs','obligs',v=>fixKeys(v));
+  if(canRead('orders')) listen('orders','orders',v=>fixKeys(v));
+  if(canRead('custom')) listen('custom','custom',v=>fixKeys(v));
+  if(canRead('stocklog')) listen('stocklog','stocklog',v=>fixKeys(v));
+  if(ROLE&&ROLE.role!=='owner') DATA_READY=true;
   DEF_PRODS().forEach(async p=>{const s=await rget(`stock/${p.id}`);if(s===null)rset(`stock/${p.id}`,100)});
 }
 
