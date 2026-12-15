@@ -343,7 +343,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v33</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v34</div>
   </div>
 </div>
 
@@ -941,7 +941,11 @@ const PRODS_ABAYA=[
   {id:'a8',code:'A08',name:'عباية رمضان الملكية',cat:'عبايات مطرزة',price:2100,emoji:'🌙'},
 ];
 const DEF_PRODS = () => CUR==='ladies' ? PRODS_LADIES : PRODS_ABAYA;
-const allP = () => [...DEF_PRODS(), ...(DATA.custom||[])];
+let EDITS = {}, HIDDEN = {};   // تعديل أو إخفاء أصناف العيّنة (اللي مش متسجلة في الداتابيز)
+const allP = () => [...DEF_PRODS(), ...(DATA.custom||[])]
+  .filter(p => !HIDDEN[p.id])
+  .map(p => EDITS[p.id] ? Object.assign({}, p, EDITS[p.id]) : p);
+const CATS = (typeof cats !== 'undefined' && cats && cats.length) ? cats : ['فساتين','بلوزات','بناطيل','عبايات','بنات','سبور'];
 
 // ══════════════════════════════════════════
 //  REALTIME LISTENERS
@@ -1319,7 +1323,7 @@ function openStockCard(id){
 function stockFocus(){ setTimeout(()=>{ const i=el('stk-q'); if(i){ try{ i.focus(); i.setSelectionRange(i.value.length,i.value.length) }catch(e){} } },80) }
 function stockMore(){stockLimit+=40;renderStock()}
 function stockSearch(v){stockQ=v;stockLimit=40;renderStock();const i=el('stk-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
-function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button></div></div>`}
+function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button><button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button></div></div>`}
 // كل تعديل يدوي على المخزون بيتسجل في سجل الحركة بنفس شكل سطر المرتجع
 async function logStockMove(p, before, after){
   try{
@@ -1532,6 +1536,8 @@ function attachListeners(){
   if(canRead('custom')) listen('custom','custom',v=>fixKeys(v));
   if(canRead('stocklog')) listen('stocklog','stocklog',v=>fixKeys(v));
   if(canRead('codes')) listen('codes','codes',v=>v||{});
+  if(canRead('edits')) listen('edits','edits',v=>{EDITS=v||{}; if(el('pg-stock').classList.contains('active')) renderStock(); return v||{}});
+  if(canRead('hidden')) listen('hidden','hidden',v=>{HIDDEN=v||{}; if(el('pg-stock').classList.contains('active')) renderStock(); return v||{}});
   if(ROLE&&ROLE.role!=='owner') DATA_READY=true;
   DEF_PRODS().forEach(async p=>{const s=await rget(`stock/${p.id}`);if(s===null)rset(`stock/${p.id}`,100)});
 }
@@ -1717,6 +1723,51 @@ function onCode(raw){
   else { closeScan(); toast(p.emoji+' '+p.name+' — '+fmt(p.price)+' ج','g'); }
 }
 
+/* ── تعديل / حذف صنف (شامل أصناف العيّنة) ── */
+function closeProdEdit(){ const b=el('pe-ov'); if(b) b.remove() }
+function editProd(id){
+  const p = allP().find(x=>String(x.id)===String(id)); if(!p) return;
+  closeProdEdit();
+  const box=document.createElement('div');
+  box.id='pe-ov';
+  box.style.cssText='position:fixed;inset:0;background:rgba(27,38,34,.45);z-index:2200;display:flex;align-items:flex-end';
+  box.innerHTML=`<div style="background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:1.1rem;padding-bottom:calc(1.1rem + env(safe-area-inset-bottom));max-height:88vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem"><b style="font-size:.95rem">✏️ تعديل الصنف</b><button onclick="closeProdEdit()" style="color:var(--t2);font-size:1.1rem">✕</button></div>
+    <div class="fg"><label class="fl">📝 الاسم</label><input class="fi" id="pe-name" value="${esc(p.name)}"></div>
+    <div class="frow"><div class="fg"><label class="fl">💰 السعر</label><input class="fi" type="number" id="pe-price" value="${esc(p.price)}"></div><div class="fg"><label class="fl">📂 الفئة</label><select class="fs" id="pe-cat">${CATS.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
+    <div class="fg"><label class="fl">🏷️ الكود</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
+    <button class="btn btn-gold" data-k="${esc(p.id)}" onclick="saveProdEdit(this.dataset.k)">💾 حفظ</button>
+    <button class="btn btn-out" style="margin-top:.5rem;color:#B3261E;border-color:#B3261E" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)">🗑️ حذف الصنف من القائمة</button>
+  </div>`;
+  box.addEventListener('click',e=>{ if(e.target===box) closeProdEdit() });
+  document.body.appendChild(box);
+}
+async function saveProdEdit(id){
+  const p = allP().find(x=>String(x.id)===String(id)); if(!p) return;
+  const name=(el('pe-name')?.value||'').trim(), price=parseFloat(el('pe-price')?.value), cat=el('pe-cat')?.value||p.cat, code=normCode(el('pe-code')?.value||'');
+  if(!name){ toast('الاسم مطلوب','r'); return }
+  if(!price||price<=0){ toast('السعر مش صح','r'); return }
+  if(code && allP().some(x=>String(x.id)!==String(id) && normCode(x.code)===code)){ toast('الكود ده مستخدم على صنف تاني','r'); return }
+  try{
+    if(p._key) await db.ref(`${CUR}/custom/${p._key}`).update({name,price,cat,code:code||p.code});
+    else await db.ref(`${CUR}/edits/${id}`).set({name,price,cat,code:code||p.code});
+    closeProdEdit();
+    toast('✅ اتعدّل','g');
+    renderStock();
+  }catch(e){ toast('مش قادر أعدّل الصنف — محتاج صلاحية','r') }
+}
+async function delProd(id){
+  const p = allP().find(x=>String(x.id)===String(id)); if(!p) return;
+  if(!confirm('تشيل «'+p.name+'» من قائمة الأصناف؟ الكميات والمبيعات القديمة مش هتتأثر.')) return;
+  try{
+    if(p._key) await db.ref(`${CUR}/custom/${p._key}`).remove();
+    else await db.ref(`${CUR}/hidden/${id}`).set(true);
+    closeProdEdit();
+    toast('🗑️ اتشال من القائمة','r');
+    renderStock();
+  }catch(e){ toast('مش قادر أشيل الصنف — محتاج صلاحية','r') }
+}
+
 /* ── ربط كود ملصق بصنف ── */
 let scanUnknown='';
 function scanBindOffer(code){ scanUnknown=normCode(code); const b=el('scan-bind'); if(b) b.style.display='inline-block' }
@@ -1733,7 +1784,15 @@ function openBind(){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem"><b style="font-size:.95rem">🔗 اربط <span class="code-tag">${esc(code)}</span> بصنف</b><button onclick="closeBind()" style="color:var(--t2);font-size:1.1rem">✕</button></div>
     <div class="ps" style="margin-bottom:.6rem">اختار الصنف اللي الملصق ده بتاعه — الكود هيتحفظ عليه، وبعد كده أي مسح للملصق هيلاقيه.</div>
     <input class="fi" id="bind-q" placeholder="🔍 ابحث بالاسم أو الكود" oninput="renderBindList()" style="margin-bottom:.5rem">
+    <button class="btn btn-out" onclick="bindNewForm()" style="margin-bottom:.6rem">➕ ضيف صنف جديد واربطه بالكود ده</button>
     <div id="bind-list"></div>
+    <div id="bind-new" style="display:none">
+      <div class="fg"><label class="fl">📝 اسم الصنف *</label><input class="fi" id="bn-name" placeholder="اسم القطعة"></div>
+      <div class="frow"><div class="fg"><label class="fl">💰 السعر *</label><input class="fi" type="number" id="bn-price" placeholder="0"></div><div class="fg"><label class="fl">📂 الفئة</label><select class="fs" id="bn-cat">${CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div></div>
+      <div class="fg"><label class="fl">🔢 الكمية اللي عندك</label><input class="fi" type="number" id="bn-qty" value="1"></div>
+      <div class="fg"><label class="fl">📝 وصف (اختياري)</label><input class="fi" id="bn-desc" placeholder="لون، مقاس، أي حاجة تحب تفتكرها"></div>
+      <button class="btn btn-gold" onclick="createAndBind()">💾 ضيفه واربط الكود</button>
+    </div>
   </div>`;
   box.addEventListener('click',e=>{ if(e.target===box) closeBind() });
   document.body.appendChild(box);
@@ -1748,6 +1807,37 @@ function renderBindList(){
       <span style="color:var(--primary);font-weight:800;white-space:nowrap">اربط ←</span></button>`).join('')
     : '<div class="ps" style="text-align:center;color:var(--t2)">مفيش صنف بالاسم ده — ضيفه من المخزون الأول</div>';
 }
+function bindNewForm(){
+  const f=el('bind-new'), l=el('bind-list'), q=el('bind-q');
+  if(f){ f.style.display='block'; try{ el('bn-name').focus() }catch(e){} }
+  if(l) l.style.display='none';
+  if(q) q.style.display='none';
+}
+async function createAndBind(){
+  const code = scanUnknown || normCode(el('scan-manual')?.value||'');
+  if(!code){ toast('امسح الكود الأول','r'); return }
+  const name=(el('bn-name')?.value||'').trim(), price=parseFloat(el('bn-price')?.value), cat=el('bn-cat')?.value||CATS[0];
+  const qty=parseInt(el('bn-qty')?.value)||0, desc=(el('bn-desc')?.value||'').trim();
+  if(!name){ toast('اكتب اسم الصنف','r'); return }
+  if(!price||price<=0){ toast('اكتب سعر صحيح','r'); return }
+  const emojiMap={'فساتين':'👗','بلوزات':'👚','بناطيل':'👖','عبايات':'🖤','بنات':'🎀','سبور':'🏃','اكسسوار':'💎'};
+  const prod={id:'c'+ts(), code, name, price, qty, cat, emoji:emojiMap[cat]||'👗', alertAt:5, desc, created:Date.now()};
+  try{
+    await rpush('custom', prod);
+    await rset(`stock/${prod.id}`, qty);
+    await db.ref(`${CUR}/codes/${code}`).set({prodId:prod.id, name, ts:ts(), by:(ROLE&&ROLE.name)||''});
+    DATA.codes = Object.assign({}, DATA.codes||{}, {[code]:{prodId:prod.id, name}});
+    DATA.custom = [...(DATA.custom||[]), prod];   // يظهر فوراً قبل ما المستمع يرجع
+    closeBind();
+    toast('✅ «'+name+'» اتضاف واتربط بكود '+code,'g');
+    scanBindHide(); scanLast=''; scanLastAt=0;
+    onCode(code);
+  }catch(e){
+    const c=(e&&(e.code||e.message))||'';
+    toast(/permission|denied/i.test(c) ? 'مش قادر أضيف الصنف — محتاج صلاحية على الأصناف' : ('مش قادر أضيف الصنف ('+c+')'),'r');
+  }
+}
+
 async function doBind(prodId){
   const code = scanUnknown || normCode(el('scan-manual')?.value||'');
   if(!code) return;
