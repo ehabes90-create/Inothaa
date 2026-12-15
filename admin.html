@@ -393,7 +393,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v44</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v45</div>
   </div>
 </div>
 
@@ -547,6 +547,16 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     </div>
   </div>
 
+  <div class="page" id="pg-month">
+    <div class="pt">📝 الالتزامات الشهرية</div>
+    <div class="ps">دفتر ملاحظات شهري — للمالك بس. الموظفين مش بيشوفوا الزرار ولا بيوصلوا للبيانات.</div>
+    <div class="card">
+      <div class="fg"><label class="fl">📝 ملاحظات الشهر</label><textarea class="fi" id="mn-text" rows="9" placeholder="مثال: إيجار المحل يوم 5 — 6000 ج\nفاتورة الكهرباء يوم 15"></textarea></div>
+      <div class="ps" id="mn-saved" style="font-size:.72rem;margin-bottom:.5rem"></div>
+      <button class="btn btn-gold" onclick="saveMonthNotes()">💾 حفظ الملاحظات</button>
+    </div>
+  </div>
+
   <div class="page" id="pg-set">
     <div class="pt">⚙️ الإعدادات</div>
     <div class="ps">بيانات المحل وكلمة المرور</div>
@@ -615,6 +625,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <button class="nb" id="nb-sales" onclick="goPage('pg-sales')"><span class="ic">📈</span>المبيعات</button>
     <button class="nb" id="nb-stock" onclick="goPage('pg-stock')"><span class="ic">📦</span>المخزون</button>
     <button class="nb" id="nb-acc" onclick="goPage('pg-acc')"><span class="ic">💰</span>الحسابات</button>
+    <button class="nb" id="nb-month" data-owner-only onclick="goPage('pg-month')" style="display:none"><span class="ic">📝</span>الشهرية</button>
     <div style="flex:1;position:relative;display:flex">
       <button class="nb" id="nb-orders" onclick="goPage('pg-orders')" style="width:100%"><span class="ic">🛒</span>الطلبات</button>
       <div class="nbadge" id="obadge"></div>
@@ -1128,8 +1139,8 @@ function chgPass(){const p=el('pn').value||'';if(p.length<8){toast('كلمة ا�
 // ══════════════════════════════════════════
 //  NAV
 // ══════════════════════════════════════════
-const navMap={'pg-dash':'nb-dash','pg-sales':'nb-sales','pg-stock':'nb-stock','pg-acc':'nb-acc','pg-orders':'nb-orders','pg-set':'nb-set'};
-const rendMap={'pg-set':()=>showUid(),'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>{renderStock();stockFocus()},'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff()};
+const navMap={'pg-dash':'nb-dash','pg-sales':'nb-sales','pg-stock':'nb-stock','pg-acc':'nb-acc','pg-orders':'nb-orders','pg-set':'nb-set','pg-month':'nb-month'};
+const rendMap={'pg-set':()=>showUid(),'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>{renderStock();stockFocus()},'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff(),'pg-month':()=>renderMonth()};
 function goPage(id){if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]()}
 setTimeout(()=>{ if(!DATA_READY){ DATA_READY=true; try{ renderDash(); renderSales(); }catch(e){} } }, 7000);
 function initApp(){const d=new Date();el('tdate').textContent=d.toLocaleDateString('ar-EG',{weekday:'short',month:'long',day:'numeric'});renderDash();checkNotifs();updateSyncBar()}
@@ -1547,13 +1558,13 @@ function renderAcc(){
   const exp=txns.filter(t=>t.type==='expense').reduce((a,b)=>a+b.amount,0);
   const inc=txns.filter(t=>t.type==='income').reduce((a,b)=>a+b.amount,0);
   const cred=creds.reduce((a,c)=>a+(c.amount-(c.paid||0)),0);
-  const ob=obligs.filter(o=>!o.done).reduce((a,o)=>a+o.remaining,0);
+  const ob=obligs.filter(o=>o._key!==MONTH_KEY && !o.done).reduce((a,o)=>a+(o.remaining||0),0);
   const cash=rev-ret+inc-exp;
   let html='';
   if(aTab===0){html=`<div class="kgrid"><div class="kpi kg"><div class="kico">💵</div><div class="kval">${fmt(cash)}</div><div class="klbl">النقدية (ج)</div></div><div class="kpi kg2"><div class="kico">📈</div><div class="kval">${fmt(cash-ob)}</div><div class="klbl">صافي الربح (ج)</div></div><div class="kpi kg3"><div class="kico">📒</div><div class="kval">${fmt(cred)}</div><div class="klbl">ديون العملاء (ج)</div></div><div class="kpi kg4"><div class="kico">📋</div><div class="kval">${fmt(ob)}</div><div class="klbl">الالتزامات (ج)</div></div></div><div class="card"><div class="ctitle">تفصيل</div>${[['💰 إجمالي المبيعات','i',fmt(rev)],['🔄 مرتجعات','-',fmt(ret)],['💵 دخل إضافي','i',fmt(inc)],['📤 المصروفات','-',fmt(exp)]].map(([l,t,v])=>`<div class="rep-row"><div class="rep-lbl">${l}</div><div class="rep-val" style="color:${t==='i'?'var(--green)':'var(--red)'}">${t==='-'?'- ':''}${v} ج</div></div>`).join('')}<div class="rep-row" style="border-top:2px solid var(--b);margin-top:.3rem;padding-top:.7rem"><div class="rep-lbl" style="font-weight:700">💵 الصافي</div><div class="rep-val" style="color:var(--gold)">${fmt(cash)} ج</div></div></div>`}
   else if(aTab===1){const all=[...sales.map(s=>({...s,_t:s.type==='return'?'e':'i',_d:(s.type==='return'?'🔄 ':'💵 ')+s.desc})),...txns.map(t=>({...t,_t:t.type==='income'?'i':'e',_d:(t.type==='income'?'💰 ':'📤 ')+t.desc}))].sort((a,b)=>b.ts-a.ts);html=`<div class="card"><div class="ctitle">كل الحركات (${all.length})</div>${!all.length?'<p style="color:var(--t3);text-align:center;padding:1rem;font-size:.8rem">لا توجد حركات</p>':all.slice(0,60).map(t=>`<div class="tr t${t._t}"><div class="tic">${t._t==='i'?'📥':'📤'}</div><div class="tin"><div class="td">${esc(t._d)}</div><div class="tm">${esc(t.dateStr||'')}</div></div><div class="ta">${t._t==='e'?'-':'+'} ${fmt(t.amount)} ج</div></div>`).join('')}</div>`}
   else if(aTab===2){html=`<div class="al alw" style="margin-bottom:.72rem"><div class="aic">📒</div><div class="atx"><strong>إجمالي ديون: ${fmt(cred)} ج</strong></div></div><input class="fi" id="aq" placeholder="🔍 ابحث باسم العميل" value="${esc(aQ)}" oninput="aQ=this.value;renderAcc()" style="margin-bottom:.6rem">${!creds.filter(c=>!aQ.trim()||String(c.name||'').indexOf(aQ.trim())>-1).length?`<div class="empty"><div class="eico">📒</div><h3>لا يوجد ديون</h3></div>`:creds.filter(c=>!aQ.trim()||String(c.name||'').indexOf(aQ.trim())>-1).map((c,i)=>{const rem=c.amount-(c.paid||0),pct=c.amount>0?Math.round((c.paid||0)/c.amount*100):0;return`<div class="dc"><div class="dch"><div class="dcn">👤 ${esc(c.name)}</div><div class="dca">${fmt(rem)} ج</div></div><div class="dcm">إجمالي: ${fmt(c.amount)} ج | مدفوع: ${fmt(c.paid||0)} ج</div><div class="dcp"><div class="dcf" style="width:${pct}%"></div></div><div class="dca2"><button class="paybtn" data-k="${esc(c._key)}" data-n="${esc(c.name)}" data-a="${esc(c.amount)}" data-p="${esc(c.paid||0)}" onclick="collectCred(this.dataset.k,this.dataset.n,+this.dataset.a,+this.dataset.p)">💵 دفعة</button><button class="delbtn2" data-k="${esc(c._key)}" onclick="delItem('creds',this.dataset.k)">حذف</button></div></div>`}).join('')}`}
-  else if(aTab===3){html=`${!obligs.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد التزامات</h3></div>`:obligs.map((o,i)=>`<div class="dc"><div class="dch"><div class="dcn">${esc(o.name)}</div><div class="dca">${fmt(o.remaining)} ج</div></div><div class="dcm">إجمالي: ${fmt(o.total)} ج</div><div class="dca2"><button class="paybtn" data-k="${esc(o._key)}" data-r="${esc(o.remaining)}" onclick="payOblig(this.dataset.k,+this.dataset.r)">💵 دفعة</button><button class="delbtn2" data-k="${esc(o._key)}" onclick="delItem('obligs',this.dataset.k)">حذف</button></div></div>`).join('')}`}
+  else if(aTab===3){const obList=obligs.filter(o=>o._key!==MONTH_KEY);html=`${!obList.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد التزامات</h3></div>`:obList.map((o,i)=>`<div class="dc"><div class="dch"><div class="dcn">${esc(o.name)}</div><div class="dca">${fmt(o.remaining)} ج</div></div><div class="dcm">إجمالي: ${fmt(o.total)} ج</div><div class="dca2"><button class="paybtn" data-k="${esc(o._key)}" data-r="${esc(o.remaining)}" onclick="payOblig(this.dataset.k,+this.dataset.r)">💵 دفعة</button><button class="delbtn2" data-k="${esc(o._key)}" onclick="delItem('obligs',this.dataset.k)">حذف</button></div></div>`).join('')}`}
   else if(aTab===4){html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">➕ قيد جديد</div><div class="fg"><label class="fl">📌 نوع القيد</label><div class="tg"><button class="to2 tinc sel" id="tt-i" onclick="setTType('income')">💰<br>دخل</button><button class="to2 texp" id="tt-e" onclick="setTType('expense')">📤<br>مصروف</button><button class="to2 tob" id="tt-o" onclick="setTType('obligation')">📋<br>التزام</button></div></div><div class="fg"><label class="fl">📝 الوصف *</label><input class="fi" id="td" placeholder="شراء بضاعة، دفع إيجار..."></div><div class="frow"><div class="fg"><label class="fl">💰 المبلغ *</label><input class="fi" type="number" id="ta2" placeholder="0"></div><div class="fg"><label class="fl">📅 تاريخ الاستحقاق</label><input class="fi" type="date" id="tdue"></div></div><button class="btn btn-gold" onclick="recordTxn()">💾 حفظ</button></div>`}
   else if(aTab===6){html=dayCloseCard(sales,txns,creds);}
   else{
@@ -2386,7 +2397,32 @@ function setRMode(m){
   });
   rtHint();
 }
-function openObligs(){ return (DATA.obligs||[]).filter(o=>!o.done && (o.remaining||0)>0) }
+/* ملاحظات الشهر: بند محجوز جوه obligs — نفس المسار اللي القواعد بتحصره على المالك */
+const MONTH_KEY = '_notes';
+const monthNotes = () => (DATA.obligs||[]).find(o=>o._key===MONTH_KEY) || {};
+const realObligs = () => (DATA.obligs||[]).filter(o=>o._key!==MONTH_KEY);
+function renderMonth(){
+  const t=el('mn-text'); if(!t) return;
+  const n=monthNotes();
+  t.value = String(n.text||'');
+  const st=el('mn-saved');
+  if(st) st.textContent = n.dateStr ? ('آخر حفظ: '+n.dateStr+(n.time?' — '+n.time:'')) : 'لسه مفيش حفظ';
+}
+async function saveMonthNotes(){
+  const t=el('mn-text'); if(!t) return;
+  const text=String(t.value||'').slice(0, 20000);
+  const btn=event && event.target;
+  try{
+    await db.ref(`${CUR}/obligs/${MONTH_KEY}`).update({text, ts:ts(), dateStr:dStr(), time:new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})});
+    const list=DATA.obligs||[];
+    const i=list.findIndex(o=>o._key===MONTH_KEY);
+    const rec=Object.assign({_key:MONTH_KEY}, {text, dateStr:dStr()});
+    DATA.obligs = i>-1 ? list.map((o,ix)=>ix===i?Object.assign({},o,rec):o) : list.concat([rec]);
+    renderMonth();
+    toast('✅ اتسجلت ملاحظات الشهر','g');
+  }catch(e){ toast('مش قادر أحفظ — الصفحة دي للمالك بس','r') }
+}
+function openObligs(){ return (DATA.obligs||[]).filter(o=>o._key!==MONTH_KEY && !o.done && (o.remaining||0)>0) }
 function rtHint(){
   const sel=el('rt-prod'), q=parseInt(el('rt-qty')?.value)||0, h=el('rt-hint'), amt=el('rt-amt');
   const obWrap=el('rt-obwrap'), obSel=el('rt-ob');
