@@ -349,7 +349,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v38</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v39</div>
   </div>
 </div>
 
@@ -1299,7 +1299,7 @@ function renderStock(){
     const okN=prods.length-out-lowN;
     const val=prods.reduce((a,p)=>a+(stock[p.id]||0)*p.price,0);
     const owner=!(ROLE && ROLE.role==='employee');
-    html=`<div style="display:flex;gap:.45rem;margin-bottom:.5rem"><input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stockQ)}" oninput="stockSearch(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();stockEnter()}" style="margin:0;flex:1;min-width:0">${(ROLE&&ROLE.role==='owner')?`<button class="btn btn-out" style="width:auto;padding:.5rem .8rem;min-height:0;white-space:nowrap;font-size:.8rem" onclick="openReturn()">↩️ مرتجع</button>`:''}</div>
+    html=`<div style="display:flex;gap:.45rem;margin-bottom:.5rem"><input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stockQ)}" oninput="stockSearch(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();stockEnter()}" style="margin:0;flex:1;min-width:0"><button class="btn btn-out" style="width:auto;padding:.5rem .8rem;min-height:0;white-space:nowrap;font-size:.8rem" onclick="openReturn()">↩️ مرتجع</button></div>
     <div class="chips">${[['all','الكل '+fmt(prods.length)],['ok','متوفر '+fmt(okN)],['low','قرب يخلص '+fmt(lowN)],['out','نفذ '+fmt(out)]].map(([k,l])=>`<button class="chip ${sFilter===k?'on':''}" onclick="sFilter='${k}';stockLimit=40;renderStock()">${l}</button>`).join('')}</div>
     <div class="stk-meta"><span>${fmt(filtered.length)} صنف معروض</span>${owner?`<span>قيمة المخزون: <b>${fmt(val)} ج</b></span>`:''}</div>
     <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" data-k="${esc(c)}" onclick="sFilter=this.dataset.k;stockLimit=40;renderStock()">${c==='all'?'كل الأقسام':esc(c)}</button>`).join('')}</div>
@@ -1809,13 +1809,57 @@ function editProd(id){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem"><b style="font-size:.95rem">✏️ تعديل الصنف</b><button onclick="closeProdEdit()" style="color:var(--t2);font-size:1.1rem">✕</button></div>
     <div class="fg"><label class="fl">📝 الاسم</label><input class="fi" id="pe-name" value="${esc(p.name)}"></div>
     <div class="frow"><div class="fg"><label class="fl">💰 السعر</label><input class="fi" type="number" id="pe-price" value="${esc(p.price)}"></div><div class="fg"><label class="fl">📂 الفئة</label><select class="fs" id="pe-cat">${CATS.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
-    <div class="fg"><label class="fl">🏷️ الكود</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
+    <div class="fg"><label class="fl">🔖 كود الصنف نفسه</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
+    <div class="fg" style="background:var(--bg);border:1px solid var(--b);border-radius:12px;padding:.6rem">
+      <label class="fl">🏷️ ملصق الصنف</label>
+      <div id="pe-lbl" style="font-family:monospace;font-size:.8rem;font-weight:700;margin-bottom:.45rem">${labelCodeOf(p) ? 'مربوط بـ ' + esc(labelCodeOf(p)) : 'من غير ملصق'}</div>
+      <div class="frow" style="align-items:flex-end">
+        <div class="fg" style="margin:0"><input class="fi" id="pe-lblcode" placeholder="اكتب كود الملصق: ONO-0019" dir="ltr" autocapitalize="characters"></div>
+        <div class="fg" style="margin:0;flex:0 0 auto"><button class="btn btn-gold" style="min-height:0;padding:.55rem .8rem" data-k="${esc(p.id)}" onclick="bindLabelTo(this.dataset.k)">اربط</button></div>
+      </div>
+      ${labelCodeOf(p) ? `<button class="btn btn-out" style="margin-top:.45rem;color:#B3261E;border-color:#B3261E" data-k="${esc(p.id)}" data-c="${esc(labelCodeOf(p))}" onclick="unbindLabel(this.dataset.k,this.dataset.c)">✂️ افصل الملصق</button>` : ''}
+    </div>
     <button class="btn btn-gold" data-k="${esc(p.id)}" onclick="saveProdEdit(this.dataset.k)">💾 حفظ</button>
     <button class="btn btn-out" style="margin-top:.5rem;color:#B3261E;border-color:#B3261E" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)">🗑️ حذف الصنف من القائمة</button>
   </div>`;
   box.addEventListener('click',e=>{ if(e.target===box) closeProdEdit() });
   document.body.appendChild(box);
 }
+async function bindLabelTo(prodId){
+  const p = allP().find(x=>String(x.id)===String(prodId)); if(!p) return;
+  const code = normCode(el('pe-lblcode')?.value || '');
+  if(!code){ toast('اكتب كود الملصق الأول','r'); return }
+  const owner = allP().find(x => String(x.id)!==String(p.id) && labelCodeOf(x) === code);
+  if(owner){ toast('الملصق ده مربوط بالفعل بـ «'+owner.name+'» — افصله منها الأول','r'); return }
+  const prev = labelCodeOf(p);
+  try{
+    const patch = { name: META_KEY };
+    if(prev && prev !== code) patch['labelCodes/' + prev] = null;
+    patch['labelCodes/' + code] = { prodId: p.id, name: p.name, ts: ts(), by: (ROLE&&ROLE.name)||'' };
+    await db.ref(`${CUR}/custom/${META_KEY}`).update(patch);
+    if(prev && prev !== code) optimisticMeta('labelCodes', prev, null);
+    optimisticMeta('labelCodes', code, { prodId: p.id, name: p.name });
+    closeProdEdit(); toast('✅ «'+p.name+'» بقى ملصقه '+code,'g'); renderStock();
+  }catch(e){
+    const c=(e&&(e.code||e.message))||'';
+    toast(/permission|denied/i.test(c) ? 'صلاحية الملصقات محتاجة تفعيل من إعدادات قاعدة البيانات' : ('مش قادر أربط الملصق ('+c+')'),'r');
+  }
+}
+async function unbindLabel(prodId, code){
+  const p = allP().find(x=>String(x.id)===String(prodId)); if(!p) return;
+  const k = normCode(code || labelCodeOf(p));
+  if(!k) return;
+  if(!confirm('تفصل ملصق '+k+' عن «'+p.name+'»؟ هيرجع «من غير ملصق».')) return;
+  try{
+    await db.ref(`${CUR}/custom/${META_KEY}`).update({ name: META_KEY, ['labelCodes/' + k]: null });
+    optimisticMeta('labelCodes', k, null);
+    closeProdEdit(); toast('✂️ الملصق اتفصل','r'); renderStock();
+  }catch(e){
+    const c=(e&&(e.code||e.message))||'';
+    toast(/permission|denied/i.test(c) ? 'صلاحية الملصقات محتاجة تفعيل من إعدادات قاعدة البيانات' : ('مش قادر أفصل الملصق ('+c+')'),'r');
+  }
+}
+
 async function saveProdEdit(id){
   const p = allP().find(x=>String(x.id)===String(id)); if(!p) return;
   const name=(el('pe-name')?.value||'').trim(), price=parseFloat(el('pe-price')?.value), cat=el('pe-cat')?.value||p.cat, code=normCode(el('pe-code')?.value||'');
@@ -1999,6 +2043,7 @@ async function recordSaleMulti(){
 let rtTouched = false, rtMode = 'cash';
 function closeReturn(){ const b=el('ret-ov'); if(b) b.remove() }
 function setRMode(m){
+  if(m==='credit' && !(ROLE&&ROLE.role==='owner')){ toast('المرتجع الآجل للمالك بس','r'); m='cash' }
   rtMode = (m==='credit') ? 'credit' : 'cash';
   [['cash','tcash'],['credit','tcred']].forEach(([k,cls])=>{
     const b=el('rt-'+k); if(!b) return;
@@ -2030,7 +2075,6 @@ function rtHint(){
   h.innerHTML=`<span>المخزون: ${fmt(cur)}${q>0?' ← '+fmt(after):''}${p?' · سعر القطعة '+fmt(p.price)+' ج':''}</span><br><span style="font-size:.8rem">${mtxt}</span>`;
 }
 function openReturn(){
-  if(!(ROLE&&ROLE.role==='owner')){ toast('المرتجع للمالك بس — لأن بيحرّك الخزنة','r'); return }
   closeReturn();
   const prods=allP();
   if(!prods.length){ toast('مفيش أصناف في المخزون','r'); return }
@@ -2042,7 +2086,7 @@ function openReturn(){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem"><b style="font-size:1rem">↩️ مرتجع</b><button onclick="closeReturn()" style="color:var(--t2);font-size:1.1rem">✕</button></div>
     <div class="fg"><label class="fl">📦 الصنف</label><select class="fs" id="rt-prod" onchange="rtHint()">${prods.map(p=>`<option value="${esc(p.id)}">${esc(p.emoji)} ${esc(p.name)} — ${esc(codeOf(p))}</option>`).join('')}</select></div>
     <div class="frow"><div class="fg"><label class="fl">🔢 الكمية</label><input class="fi" type="number" id="rt-qty" value="1" min="1" oninput="rtHint()"></div><div class="fg"><label class="fl">💰 المبلغ المرتجع (ج)</label><input class="fi" type="number" id="rt-amt" min="0" placeholder="0" oninput="rtTouched=true;rtHint()"></div></div>
-    <div class="fg"><label class="fl">💳 البضاعة دي كانت متدفوعة ولا آجل؟</label><div class="tg"><button class="to2 tcash sel" id="rt-cash" onclick="setRMode('cash')">💵<br>مدفوع</button><button class="to2 tcred" id="rt-credit" onclick="setRMode('credit')">📒<br>آجل</button></div></div>
+    <div class="fg"><label class="fl">💳 البضاعة دي كانت متدفوعة ولا آجل؟</label><div class="tg"><button class="to2 tcash sel" id="rt-cash" onclick="setRMode('cash')">💵<br>مدفوع</button>${(ROLE&&ROLE.role==='owner')?`<button class="to2 tcred" id="rt-credit" onclick="setRMode('credit')">📒<br>آجل</button>`:''}</div>${(ROLE&&ROLE.role==='owner')?'':'<div class="ps" style="margin-top:.3rem">المرتجع الآجل بيتسجل من حساب المالك</div>'}</div>
     <div class="fg" id="rt-obwrap" style="display:none"><label class="fl">📋 ينزل من أنهي التزام؟</label>${open.length
       ? `<select class="fs" id="rt-ob" onchange="rtHint()">${open.map(o=>`<option value="${esc(o._key)}">${esc(o.name)} — متبقي ${fmt(o.remaining)} ج</option>`).join('')}</select>`
       : `<div class="ps" style="color:var(--red)">مفيش التزامات مسجلة — سجّل الالتزام الأول من الحسابات</div>`}</div>
@@ -2092,7 +2136,7 @@ async function doReturn(){
       log.oblig=ob.name; log.obligKey=obKey;
       msg=`✅ مرتجع ${fmt(qty)} قطعة — ${fmt(amt)} ج نزلت من التزام «${ob.name}»`;
     } else {
-      upd[`${CUR}/txns/${db.ref(`${CUR}/txns`).push().key}`]={ts:now,dateStr,desc:'مرتجع بضاعة — '+p.name,amount:amt,type:'expense'};
+      upd[`${CUR}/txns/${db.ref(`${CUR}/txns`).push().key}`]={ts:now,dateStr,desc:'مرتجع بضاعة — '+p.name,amount:amt,type:'expense',kind:'return'};
       msg=`✅ مرتجع ${fmt(qty)} قطعة — ${fmt(amt)} ج نزلت من خزنة اليوم`;
     }
     await db.ref().update(upd);
@@ -2101,7 +2145,7 @@ async function doReturn(){
     renderStock();
   }catch(e){
     const c=(e&&(e.code||e.message))||'';
-    fail(/permission|denied/i.test(c) ? 'مش قادر أسجل المرتجع — محتاج صلاحية على السجل' : ('مش قادر أسجل المرتجع ('+c+')'));
+    fail(/permission|denied/i.test(c) ? 'صلاحية المرتجع محتاجة تفعيل من إعدادات قاعدة البيانات' : ('مش قادر أسجل المرتجع ('+c+')'));
   }
 }
 
