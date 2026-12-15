@@ -343,7 +343,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v29</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v30</div>
   </div>
 </div>
 
@@ -1792,12 +1792,17 @@ async function quickAdj(id,d){
   const cur=(await rget(`stock/${id}`))||0;
   const nq=Math.max(0,cur+d);
   await rset(`stock/${id}`,nq);
+  const pq=allP().find(x=>String(x.id)===String(id));
+  if(pq && nq!==cur) logStockMove(pq,cur,nq);
   const q=el('quick-q'); if(q) q.textContent=nq;
   toast(d>0?`📥 +1 — المخزون: ${nq}`:`📤 -1 — المخزون: ${nq}`, nq<=0?'r':'g');
 }
 async function quickSet(id){
   const v=parseInt(prompt('الكمية الجديدة بالظبط:')); if(isNaN(v)||v<0){ toast('رقم غير صحيح','r'); return }
+  const curQ=(await rget(`stock/${id}`))||0;
   await rset(`stock/${id}`,v);
+  const pq=allP().find(x=>String(x.id)===String(id));
+  if(pq && v!==curQ) logStockMove(pq,curQ,v);
   const q=el('quick-q'); if(q) q.textContent=v;
   toast(`✅ ${v} قطعة`,'g');
 }
