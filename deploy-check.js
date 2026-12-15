@@ -16,6 +16,7 @@ const os = require('os');
 const path = require('path');
 
 const PROJECT = 'demo-onosa';
+const RETURN_OK_FOR_EMPLOYEE = (process.env.EXPECT || 'v7') === 'v8';
 const DB_PORT = process.env.EMU_PORT || '9000';
 const AUTH_PORT = process.env.EMU_AUTH_PORT || '9099';
 const FIREBASE = process.env.FIREBASE_BIN || 'npx';
@@ -23,7 +24,7 @@ const FIREBASE_ARGS = process.env.FIREBASE_BIN ? [] : ['-y', 'firebase-tools'];
 
 function startEmulator() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'onosa-rules-'));
-  fs.copyFileSync(path.join(__dirname, 'database.rules.json'), path.join(dir, 'database.rules.json'));
+  fs.copyFileSync(path.join(__dirname, process.env.RULES || 'database.rules.json'), path.join(dir, 'database.rules.json'));
   fs.writeFileSync(path.join(dir, 'firebase.json'), JSON.stringify({
     database: { rules: 'database.rules.json' },
     emulators: {
@@ -137,10 +138,28 @@ async function runMatrix() {
     await kase(`merge ${br}/custom/_meta labelCodes (bind a label)`, 'employee', 'allow', () => req('PATCH', `${br}/custom/_meta`, { name: '_meta', 'labelCodes/ONO-0020': { prodId: 'c1', name: 'صنف' } }, EMP));
     await kase(`update ${br}/custom/c1 (edit product)`, 'employee', 'allow', () => req('PATCH', `${br}/custom/c1`, { code: 'ONO-0021' }, EMP));
     await kase(`delete ${br}/custom/c1 (🗑 on a product)`, 'employee', 'deny', () => req('DELETE', `${br}/custom/c1`, undefined, EMP));
-    await kase(`push ${br}/stocklog (rule reserves it for owners; app skips it)`, 'employee', 'deny', () => req('POST', `${br}/stocklog`, { prodId: 'p1', qty: -1, mode: 'manual' }, EMP));
+    await kase(`employee writes a stocklog line (push)`, 'employee', RETURN_OK_FOR_EMPLOYEE ? 'allow' : 'deny', () => req('POST', `${br}/stocklog`, { prodId: 'p1', qty: -1, mode: 'manual' }, EMP));
     await kase(`return: one atomic update stock+stocklog+txns`, 'owner', 'allow', () => req('PATCH', '', { [`${br}/stock/p1`]: 7, [`${br}/stocklog/l2`]: { prodId: 'p1', qty: -1 }, [`${br}/txns/t2`]: { desc: 'مرتجع', amount: 10, type: 'expense', dateStr: 'x' } }, OWNER));
     await kase(`return: one atomic update stock+stocklog+txns`, 'employee', 'deny', () => req('PATCH', '', { [`${br}/stock/p1`]: 6, [`${br}/stocklog/l3`]: { prodId: 'p1', qty: -1 }, [`${br}/txns/t3`]: { desc: 'مرتجع', amount: 10, type: 'expense', dateStr: 'x' } }, EMP));
     await kase(`record txn / obligation (accounts page)`, 'owner', 'allow', () => req('POST', `${br}/txns`, { desc: 'دخل', amount: 5, type: 'income', dateStr: 'x' }, OWNER));
+    const retTxn = { ts: 1, dateStr: 'x', desc: 'مرتجع بضاعة — صنف', amount: 10, type: 'expense', kind: 'return' };
+    const empRet = RETURN_OK_FOR_EMPLOYEE ? 'allow' : 'deny';
+    await kase(`employee records a return txn (kind=return)`, 'employee', empRet, () => req('PUT', `${br}/txns/ret1-${Date.now()}`, retTxn, EMP));
+    await kase(`employee records a plain expense txn`, 'employee', 'deny', () => req('PUT', `${br}/txns/exp1-${Date.now()}`, { ts: 1, dateStr: 'x', desc: 'مصروف', amount: 5, type: 'expense' }, EMP));
+    await kase(`employee edits an existing txn`, 'employee', 'deny', () => req('PATCH', `${br}/txns/t1`, { amount: 99 }, EMP));
+    await kase(`employee deletes a txn`, 'employee', 'deny', () => req('DELETE', `${br}/txns/t1`, undefined, EMP));
+    await kase(`owner records a return txn`, 'owner', 'allow', () => req('PUT', `${br}/txns/ret2-${Date.now()}`, retTxn, OWNER));
+    await kase(`signed-out writes a txn`, 'signed-out', 'deny', () => req('PUT', `${br}/txns/x1`, retTxn, NOBODY));
+    await kase(`employee writes a stocklog line (return)`, 'employee', empRet, () => req('PUT', `${br}/stocklog/lg1-${Date.now()}`, { prodId: 'p1', qty: -1, reason: 'مرتجع بضاعة' }, EMP));
+    await kase(`employee edits a stocklog line`, 'employee', 'deny', () => req('PATCH', `${br}/stocklog/l1`, { qty: 5 }, EMP));
+    await kase(`employee deletes a stocklog line`, 'employee', 'deny', () => req('DELETE', `${br}/stocklog/l1`, undefined, EMP));
+    await kase(`bind a label to a product (merge)`, 'owner', 'allow', () => req('PATCH', `${br}/custom/_meta`, { name: '_meta', 'labelCodes/ONO-0500': { prodId: 'c1', name: 'صنف' } }, OWNER));
+    await kase(`unbind a label (merge null)`, 'owner', 'allow', () => req('PATCH', `${br}/custom/_meta`, { name: '_meta', 'labelCodes/ONO-0500': null }, OWNER));
+    await kase(`rebind: release one, bind another in one merge`, 'owner', 'allow', () => req('PATCH', `${br}/custom/_meta`, { name: '_meta', 'labelCodes/ONO-0501': null, 'labelCodes/ONO-0502': { prodId: 'c1', name: 'صنف' } }, OWNER));
+    await kase(`employee binds a label`, 'employee', 'allow', () => req('PATCH', `${br}/custom/_meta`, { name: '_meta', 'labelCodes/ONO-0503': { prodId: 'c1', name: 'صنف' } }, EMP));
+    await kase(`employee unbinds a label`, 'employee', 'allow', () => req('PATCH', `${br}/custom/_meta`, { name: '_meta', 'labelCodes/ONO-0503': null }, EMP));
+    await kase(`a merge that omits name still passes once name exists`, 'owner', 'allow', () => req('PATCH', `${br}/custom/_meta`, { 'labelCodes/ONO-0504': { prodId: 'c1' } }, OWNER));
+    await kase(`employee: one atomic return (stock+stocklog+txns)`, 'employee', empRet, () => req('PATCH', '', { [`${br}/stock/p1`]: 5, [`${br}/stocklog/lz${Date.now()}`]: { prodId: 'p1', qty: -1, reason: 'مرتجع بضاعة' }, [`${br}/txns/tz${Date.now()}`]: retTxn }, EMP));
   }
   await kase('write settings (save shop info)', 'owner', 'allow', () => req('PUT', 'settings', { name: 'أنوثه', addr: 'ملوي', phone: '01000000000', wa: '0100' }, OWNER));
   await kase('read roles/<own uid>', 'employee', 'allow', () => req('GET', 'roles/' + uidOf(EMP), undefined, EMP));
