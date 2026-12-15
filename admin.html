@@ -395,7 +395,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v47</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v48</div>
   </div>
 </div>
 
@@ -1475,6 +1475,7 @@ async function adjS(id,dir){
   await rset(`stock/${id}`,newQ);
   const p=allP().find(x=>x.id==id);
   if(p && newQ!==curQ) logStockMove(p,curQ,newQ);
+  refreshPub(id);
   toast(dir>0?`📥 أُضيف ${n} — المخزون: ${newQ}`:`📤 سُحب ${n} — المخزون: ${newQ}`,newQ<=0?'r':newQ<=(p?.alertAt||5)?'':'g');
 }
 async function setQ(id){
@@ -1484,6 +1485,7 @@ async function setQ(id){
   await rset(`stock/${id}`,v);
   const p=allP().find(x=>x.id==id);
   if(p && v!==curQ) logStockMove(p,curQ,v);
+  refreshPub(id);
   toast(`✅ تم التحديث إلى ${v} قطعة — الموقع تحدّث فوراً`,'g');
 }
 function pickEm(e,btn){document.querySelectorAll('.ep').forEach(b=>b.classList.remove('on'));btn.classList.add('on');el('nem').value=e;el('pem').textContent=e}
@@ -1504,7 +1506,7 @@ async function addProd(){
   await rpush('custom',prod);
   await rset(`stock/${prod.id}`,qty);
   DATA.stock=Object.assign({}, DATA.stock||{}, {[prod.id]:qty});
-  syncPublicLabels(prod);
+  syncPublicLabels(prod); syncPublicCatalog(prod);
   FORM_PICK.add.sizes=[]; FORM_PICK.add.colors=[];
   toast(`✅ "${name}" أُضيف للموقع فوراً`,'g');iTab=0;renderStock();
 }
@@ -1710,6 +1712,7 @@ async function confirmOrder(key,o){
   upd[`${CUR}/orders/${key}`]=stamp;
   try{
     await db.ref().update(upd);
+    m.lines.forEach(function(L){ refreshPub(L.p.id) });
     toast((shorts.length||m.missed.length)?'✅ الطلب اتأكد والبيع اتسجل — بص على ملاحظات المخزون':'✅ الطلب اتأكد — المخزون اخصم والبيع اتسجل آجل','g');
     renderOrders(); renderDash();
   }catch(e){
@@ -1745,6 +1748,7 @@ async function cancelConfirmedOrder(key,o,newStatus){
   upd[`${CUR}/orders/${key}`]=Object.assign(ordPlain(o),{status:(newStatus||'cancelled'),reversed:true,reversedAt:now});
   try{
     await db.ref().update(upd);
+    m.lines.forEach(function(L){ refreshPub(L.p.id) });
     toast('↩️ الطلب اتلغى — المخزون رجع والمرتجع اتسجل','g');
     renderOrders(); renderDash();
   }catch(e){
@@ -1826,6 +1830,7 @@ function attachListeners(){
 
   if(ROLE&&ROLE.role!=='owner') DATA_READY=true;
   DEF_PRODS().forEach(async p=>{const s=await rget(`stock/${p.id}`);if(s===null)rset(`stock/${p.id}`,100)});
+  if(ROLE&&ROLE.role==='owner') setTimeout(function(){ syncPublicAll() }, 2500);
 }
 
 /* ══════════════════════════════════════════
@@ -1931,6 +1936,25 @@ function pubRecord(p){
 async function syncPublicLabels(p){
   if(!p) return 0;
   try{ await db.ref(`${PUB_ROOT}/${labelIdOf(p)}`).set(pubRecord(p)); return 1 }catch(e){ return 0 }
+}
+/* كتالوج المتجر: public/p_<id> — الاسم والسعر والمقاسات والألوان والإتاحة والكمية بس.
+   مفيش تكلفة ولا مورد ولا أي حاجة تانية. لو الكتابة اترفضت بنعديها بهدوء. */
+const PUB_CAT='p_';
+function pubCatRecord(p){
+  const q=Number((DATA.stock||{})[p.id])||0;
+  return Object.assign(pubRecord(p), {q:q, b:String(CUR||''), pid:String(p.id), kind:'prod'});
+}
+async function syncPublicCatalog(p){
+  if(!p) return 0;
+  try{ await db.ref(`${PUB_ROOT}/${PUB_CAT}${String(p.id)}`).set(pubCatRecord(p)); return 1 }catch(e){ return 0 }
+}
+function refreshPub(id){
+  const p=allP().find(function(x){ return String(x.id)===String(id) });
+  if(p) syncPublicCatalog(p);
+}
+async function syncPublicAll(){
+  const ps=allP()||[];
+  for(let i=0;i<ps.length;i++){ await syncPublicCatalog(ps[i]) }
 }
 
 /* ── install ── */
@@ -2220,7 +2244,7 @@ async function saveProdEdit(id){
     closeProdEdit();
     toast('✅ اتعدّل','g');
     renderStock();
-    syncPublicLabels(Object.assign({}, p, patch));
+    syncPublicLabels(Object.assign({}, p, patch)); syncPublicCatalog(Object.assign({}, p, patch));
   }catch(e){ toast('مش قادر أعدّل الصنف — محتاج صلاحية','r') }
 }
 async function delProd(id){
