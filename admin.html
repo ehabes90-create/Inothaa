@@ -133,6 +133,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .bgold{background:linear-gradient(to top,var(--primary-d),#1B8A66)}
 .bl2{font-size:.64rem;color:var(--t3);text-align:center}
 .bv{font-size:.64rem;color:var(--t2);font-weight:700;font-variant-numeric:tabular-nums}
+.sc-hit{outline:2px solid var(--gold);outline-offset:2px}
 .sc{background:var(--card);border:1px solid var(--b);border-radius:var(--r);padding:.88rem;margin-bottom:.58rem;border-right:4px solid var(--b);box-shadow:var(--sh)}
 .sc-ok{border-right-color:var(--green)}.sc-low{border-right-color:var(--amber)}.sc-dng{border-right-color:var(--red)}.sc-out{border-right-color:var(--red);background:#FFF6F4}
 .scr{display:flex;align-items:center;gap:.68rem}
@@ -342,7 +343,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v28</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v29</div>
   </div>
 </div>
 
@@ -1035,7 +1036,7 @@ function chgPass(){const p=el('pn').value||'';if(p.length<8){toast('كلمة ا�
 //  NAV
 // ══════════════════════════════════════════
 const navMap={'pg-dash':'nb-dash','pg-sales':'nb-sales','pg-stock':'nb-stock','pg-acc':'nb-acc','pg-orders':'nb-orders','pg-set':'nb-set'};
-const rendMap={'pg-set':()=>showUid(),'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>renderStock(),'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff()};
+const rendMap={'pg-set':()=>showUid(),'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>{renderStock();stockFocus()},'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff()};
 function goPage(id){if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]()}
 setTimeout(()=>{ if(!DATA_READY){ DATA_READY=true; try{ renderDash(); renderSales(); }catch(e){} } }, 7000);
 function initApp(){const d=new Date();el('tdate').textContent=d.toLocaleDateString('ar-EG',{weekday:'short',month:'long',day:'numeric'});renderDash();checkNotifs();updateSyncBar()}
@@ -1258,19 +1259,13 @@ function renderStock(){
   let html='';
   if(iTab===0){
     const cats=['all',...new Set(prods.map(p=>p.cat))];
-    const q=stockQ.trim();
-    let filtered = sFilter==='all' ? prods
-      : sFilter==='out' ? prods.filter(p=>(stock[p.id]||0)<=0)
-      : sFilter==='low' ? prods.filter(p=>{const q=(stock[p.id]||0);return q>0&&q<=(p.alertAt||5)})
-      : sFilter==='ok' ? prods.filter(p=>(stock[p.id]||0)>(p.alertAt||5))
-      : prods.filter(p=>p.cat===sFilter);
-    if(q) filtered=filtered.filter(p=>p.name.includes(q)||p.cat.includes(q)||normCode(codeOf(p)).includes(normCode(q)));
+    let filtered = stockFiltered();
     const out=prods.filter(p=>(stock[p.id]||0)<=0).length;
     const lowN=prods.filter(p=>{const q=(stock[p.id]||0);return q>0&&q<=(p.alertAt||5)}).length;
     const okN=prods.length-out-lowN;
     const val=prods.reduce((a,p)=>a+(stock[p.id]||0)*p.price,0);
     const owner=!(ROLE && ROLE.role==='employee');
-    html=`<div style="display:flex;gap:.45rem;margin-bottom:.5rem"><input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stockQ)}" oninput="stockSearch(this.value)" style="margin:0;flex:1;min-width:0"><button class="btn btn-out" style="width:auto;padding:.5rem .8rem;min-height:0;white-space:nowrap;font-size:.8rem" onclick="openReturn()">↩️ مرتجع</button></div>
+    html=`<div style="display:flex;gap:.45rem;margin-bottom:.5rem"><input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stockQ)}" oninput="stockSearch(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();stockEnter()}" style="margin:0;flex:1;min-width:0"><button class="btn btn-out" style="width:auto;padding:.5rem .8rem;min-height:0;white-space:nowrap;font-size:.8rem" onclick="openReturn()">↩️ مرتجع</button></div>
     <div class="chips">${[['all','الكل '+fmt(prods.length)],['ok','متوفر '+fmt(okN)],['low','قرب يخلص '+fmt(lowN)],['out','نفذ '+fmt(out)]].map(([k,l])=>`<button class="chip ${sFilter===k?'on':''}" onclick="sFilter='${k}';stockLimit=40;renderStock()">${l}</button>`).join('')}</div>
     <div class="stk-meta"><span>${fmt(filtered.length)} صنف معروض</span>${owner?`<span>قيمة المخزون: <b>${fmt(val)} ج</b></span>`:''}</div>
     <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" data-k="${esc(c)}" onclick="sFilter=this.dataset.k;stockLimit=40;renderStock()">${c==='all'?'كل الأقسام':esc(c)}</button>`).join('')}</div>
@@ -1286,28 +1281,67 @@ function renderStock(){
     <button class="btn btn-gold" onclick="addProd()">💾 حفظ وإضافة للموقع</button></div>`;
   } else {
     const log=(DATA.stocklog||[]).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
-    html=`<div class="card"><div class="ctitle" style="margin-bottom:.2rem">📋 سجل المرتجعات</div><div class="ps" style="margin-bottom:.6rem">كل مرتجع بيتسجل هنا: الكمية والمبلغ والسبب.</div>` +
-      (!log.length?`<div class="empty"><div class="eico">📋</div><h3>مفيش مرتجعات لسه</h3></div>`
-        :log.slice(0,120).map(l=>`<div class="tr t${(l.qty||0)>0?'i':'e'}"><div class="tic">${(l.qty||0)>0?'📥':'📤'}</div><div class="tin"><div class="td">${esc(l.name)}${l.code?' · '+esc(l.code):''}</div><div class="tm">${esc(l.dateStr||'')} ${esc(l.time||'')} · ${l.mode==='credit'?'آجل':'مدفوع'}${l.oblig?' · '+esc(l.oblig):''}${l.note?' · '+esc(l.note):''}${l.by?' · '+esc(l.by):''}</div></div><div class="ta">${(l.qty||0)>0?'+':'−'}${fmt(Math.abs(l.qty||0))}<br><span style="font-size:.68rem;color:var(--t2)">${fmt(l.amount||0)} ج</span></div></div>`).join('')) +
-      `</div><div class="ps" style="margin-top:.6rem;text-align:center;font-size:.72rem">تعديل المخزون اليدوي (زرار + و −) لسه مش بيتسجل هنا.</div>`;
+    html=`<div class="card"><div class="ctitle" style="margin-bottom:.2rem">📋 سجل حركة المخزون</div><div class="ps" style="margin-bottom:.6rem">كل مرتجع وكل تعديل يدوي على الكمية بيتسجل هنا: الصنف والفرق والكمية بعده ومين عمله.</div>` +
+      (!log.length?`<div class="empty"><div class="eico">📋</div><h3>مفيش حركة مخزون لسه</h3></div>`
+        :log.slice(0,120).map(l=>`<div class="tr t${(l.qty||0)>0?'i':'e'}"><div class="tic">${(l.qty||0)>0?'📥':'📤'}</div><div class="tin"><div class="td">${esc(l.name)}${l.code?' · '+esc(l.code):''}</div><div class="tm">${esc(l.dateStr||'')} ${esc(l.time||'')} · ${l.mode==='manual'?'تعديل يدوي':(l.mode==='credit'?'آجل':'مدفوع')}${l.oblig?' · '+esc(l.oblig):''}${l.note?' · '+esc(l.note):''}${l.by?' · '+esc(l.by):''}</div></div><div class="ta">${(l.qty||0)>0?'+':'−'}${fmt(Math.abs(l.qty||0))}<br><span style="font-size:.68rem;color:var(--t2)">${l.mode==='manual'?'المخزون: '+fmt(l.stockAfter||0):fmt(l.amount||0)+' ج'}</span></div></div>`).join('')) +
+      `</div><div class="ps" style="margin-top:.6rem;text-align:center;font-size:.72rem">كل تعديل يدوي (+ و − أو الكمية بالظبط) بيتسجل هنا بفرقه.</div>`;
   }
   el('ibody').innerHTML=html;
 }
+function stockFiltered(){
+  const stock=DATA.stock||{},prods=allP(),q=stockQ.trim();
+  let f = sFilter==='all' ? prods
+    : sFilter==='out' ? prods.filter(p=>(stock[p.id]||0)<=0)
+    : sFilter==='low' ? prods.filter(p=>{const qq=(stock[p.id]||0);return qq>0&&qq<=(p.alertAt||5)})
+    : sFilter==='ok' ? prods.filter(p=>(stock[p.id]||0)>(p.alertAt||5))
+    : prods.filter(p=>p.cat===sFilter);
+  if(q) f=f.filter(p=>p.name.includes(q)||p.cat.includes(q)||normCode(codeOf(p)).includes(normCode(q)));
+  return f;
+}
+/* سكانر الباركود: Enter على نتيجة واحدة يفتح الصنف ويحط المؤشر على خانة الكمية */
+function stockEnter(){
+  const q=stockQ.trim();
+  if(!q) return;
+  const m=stockFiltered();
+  if(m.length===1){ openStockCard(m[0].id); return }
+  toast(m.length? ('فيه '+fmt(m.length)+' نتيجة — اكتب حاجة أدق') : 'مفيش صنف بالاسم أو الكود ده','r');
+}
+function openStockCard(id){
+  const c=document.querySelector('#pg-stock .sc[data-stk="'+String(id).replace(/"/g,'')+'"]'); if(!c) return;
+  try{ if(c.scrollIntoView) c.scrollIntoView({block:'center'}) }catch(e){}
+  c.classList.add('sc-hit');
+  setTimeout(()=>c.classList.remove('sc-hit'),1600);
+  const qf=el('qf'+id); if(qf){ try{ qf.focus(); qf.select() }catch(e){} }
+}
+function stockFocus(){ setTimeout(()=>{ const i=el('stk-q'); if(i){ try{ i.focus(); i.setSelectionRange(i.value.length,i.value.length) }catch(e){} } },80) }
 function stockMore(){stockLimit+=40;renderStock()}
 function stockSearch(v){stockQ=v;stockLimit=40;renderStock();const i=el('stk-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
-function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button></div></div>`}
+function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div></div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button></div></div>`}
+// كل تعديل يدوي على المخزون بيتسجل في سجل الحركة بنفس شكل سطر المرتجع
+async function logStockMove(p, before, after){
+  try{
+    const now=ts(), dateStr=dStr();
+    const time=new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+    await rpush('stocklog',{ts:now,dateStr,time,prodId:String(p.id),name:p.name,code:codeOf(p),
+      qty:after-before,stockBefore:before,stockAfter:after,reason:'تعديل يدوي',mode:'manual',note:'',by:(ROLE&&ROLE.name)||''});
+  }catch(e){ console.warn('stocklog', e && e.code) }
+}
 async function adjS(id,dir){
   const n=parseInt(el('qf'+id)?.value)||1;
   const curQ=(await rget(`stock/${id}`))||0;
   const newQ=Math.max(0,curQ+dir*n);
   await rset(`stock/${id}`,newQ);
   const p=allP().find(x=>x.id==id);
+  if(p && newQ!==curQ) logStockMove(p,curQ,newQ);
   toast(dir>0?`📥 أُضيف ${n} — المخزون: ${newQ}`:`📤 سُحب ${n} — المخزون: ${newQ}`,newQ<=0?'r':newQ<=(p?.alertAt||5)?'':'g');
 }
 async function setQ(id){
-  const v=parseInt(prompt('أدخل الكمية الجديدة بالضبط:'));
+  const v=parseInt(prompt('أدخل الكمية الجديدة بالظبط:'));
   if(isNaN(v)||v<0){toast('رقم غير صحيح','r');return}
+  const curQ=(await rget(`stock/${id}`))||0;
   await rset(`stock/${id}`,v);
+  const p=allP().find(x=>x.id==id);
+  if(p && v!==curQ) logStockMove(p,curQ,v);
   toast(`✅ تم التحديث إلى ${v} قطعة — الموقع تحدّث فوراً`,'g');
 }
 function pickEm(e,btn){document.querySelectorAll('.ep').forEach(b=>b.classList.remove('on'));btn.classList.add('on');el('nem').value=e;el('pem').textContent=e}
