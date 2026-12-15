@@ -349,7 +349,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v37</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v38</div>
   </div>
 </div>
 
@@ -1381,7 +1381,7 @@ function showLabelQr(code){
   document.body.appendChild(box);
 }
 
-function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button><button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button></div></div>`}
+function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
 // كل تعديل يدوي على المخزون بيتسجل في سجل الحركة بنفس شكل سطر المرتجع
 async function logStockMove(p, before, after){
   // القواعد بتسمح للمالك بس يكتب في stocklog — الموظف مش بنحاول أصلاً عشان مايطلعش خطأ
@@ -1834,6 +1834,7 @@ async function saveProdEdit(id){
   }catch(e){ toast('مش قادر أعدّل الصنف — محتاج صلاحية','r') }
 }
 async function delProd(id){
+  if(!(ROLE && ROLE.role === 'owner')){ toast('حذف الأصناف للمالك بس','r'); return }
   const p = allP().find(x=>String(x.id)===String(id)); if(!p) return;
   if(!confirm('تشيل «'+p.name+'» من قائمة الأصناف؟ الكميات والمبيعات القديمة مش هتتأثر.')) return;
   try{
