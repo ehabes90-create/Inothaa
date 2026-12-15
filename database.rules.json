@@ -1,0 +1,128 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "settings": {
+      ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+      ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+      ".validate": "newData.hasChildren(['name','addr','phone','wa'])"
+    },
+    "roles": {
+      ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+      ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+      "$uid": {
+        ".read": "auth != null && ((auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || auth.uid === $uid)",
+        ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        ".validate": "newData.hasChildren(['role']) && (newData.child('role').val() === 'owner' || newData.child('role').val() === 'employee')"
+      }
+    },
+    "ladies": {
+      "stock": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true)",
+        ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true)",
+        "$pid": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        }
+      },
+      "sales": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        "$sid": {
+          ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true && !data.exists())",
+          ".validate": "newData.hasChildren(['desc','amount','type','dateStr']) && newData.child('desc').isString() && newData.child('desc').val().length > 0 && newData.child('desc').val().length <= 160 && newData.child('amount').isNumber() && newData.child('amount').val() >= 0 && newData.child('type').isString() && (newData.child('type').val() === 'cash' || newData.child('type').val() === 'credit' || newData.child('type').val() === 'return') && newData.child('dateStr').isString()"
+        }
+      },
+      "creds": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true)",
+        "$cid": {
+          ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true && newData.exists())",
+          ".validate": "newData.hasChildren(['name','amount']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('amount').isNumber() && newData.child('amount').val() >= 0"
+        }
+      },
+      "custom": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true)",
+        "$pid": {
+          ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true && newData.exists())",
+          ".validate": "newData.hasChildren(['name']) && newData.child('name').isString()"
+        }
+      },
+      "orders": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        "$oid": {
+          ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth == null && !data.exists() && newData.exists())",
+          ".validate": "newData.hasChildren(['name','phone','items','total','status']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('phone').isString() && newData.child('phone').val().length >= 6 && newData.child('phone').val().length <= 20 && (!newData.child('address').exists() || (newData.child('address').isString() && newData.child('address').val().length <= 200)) && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 300)) && newData.child('items').hasChildren() && newData.child('total').isNumber() && newData.child('total').val() >= 0 && newData.child('status').isString() && (data.exists() || newData.child('status').val() === 'pending')",
+          "items": {
+            "$i": {
+              ".validate": "newData.hasChildren(['name','qty']) && newData.child('name').isString() && newData.child('qty').exists()"
+            }
+          }
+        }
+      },
+      "txns": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')"
+      },
+      "obligs": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')"
+      },
+      "stocklog": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')"
+      }
+    },
+    "abaya": {
+      "stock": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true)",
+        ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true)",
+        "$pid": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        }
+      },
+      "sales": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        "$sid": {
+          ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true && !data.exists())",
+          ".validate": "newData.hasChildren(['desc','amount','type','dateStr']) && newData.child('desc').isString() && newData.child('desc').val().length > 0 && newData.child('desc').val().length <= 160 && newData.child('amount').isNumber() && newData.child('amount').val() >= 0 && newData.child('type').isString() && (newData.child('type').val() === 'cash' || newData.child('type').val() === 'credit' || newData.child('type').val() === 'return') && newData.child('dateStr').isString()"
+        }
+      },
+      "creds": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true)",
+        "$cid": {
+          ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true && newData.exists())",
+          ".validate": "newData.hasChildren(['name','amount']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('amount').isNumber() && newData.child('amount').val() >= 0"
+        }
+      },
+      "custom": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true)",
+        "$pid": {
+          ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth != null && root.child('roles').child(auth.uid).child('role').val() === 'employee' && root.child('roles').child(auth.uid).child('disabled').val() !== true && newData.exists())",
+          ".validate": "newData.hasChildren(['name']) && newData.child('name').isString()"
+        }
+      },
+      "orders": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        "$oid": {
+          ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid') || (auth == null && !data.exists() && newData.exists())",
+          ".validate": "newData.hasChildren(['name','phone','items','total','status']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('phone').isString() && newData.child('phone').val().length >= 6 && newData.child('phone').val().length <= 20 && (!newData.child('address').exists() || (newData.child('address').isString() && newData.child('address').val().length <= 200)) && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 300)) && newData.child('items').hasChildren() && newData.child('total').isNumber() && newData.child('total').val() >= 0 && newData.child('status').isString() && (data.exists() || newData.child('status').val() === 'pending')",
+          "items": {
+            "$i": {
+              ".validate": "newData.hasChildren(['name','qty']) && newData.child('name').isString() && newData.child('qty').exists()"
+            }
+          }
+        }
+      },
+      "txns": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')"
+      },
+      "obligs": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')"
+      },
+      "stocklog": {
+        ".read": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')",
+        ".write": "auth != null && (auth.token.email === 'ehab_es90@yahoo.com' || auth.token.email === 'ahmed@anotha.invalid' || auth.token.email === 'mohamed@anotha.invalid')"
+      }
+    }
+  }
+}
