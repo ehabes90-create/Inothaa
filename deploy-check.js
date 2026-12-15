@@ -128,6 +128,11 @@ async function runMatrix() {
     await kase(`write ${br}/stock/p1 (adj/sale)`, 'employee', 'allow', () => req('PUT', `${br}/stock/p1`, 8, EMP));
     await kase(`push ${br}/sales (record sale)`, 'owner', 'allow', () => req('POST', `${br}/sales`, { desc: 'بيع', amount: 50, type: 'cash', dateStr: 'x' }, OWNER));
     await kase(`push ${br}/sales (record sale)`, 'employee', 'allow', () => req('POST', `${br}/sales`, { desc: 'بيع', amount: 50, type: 'cash', dateStr: 'x' }, EMP));
+    // the scanner now records the payment method on a paid-now sale (type stays cash)
+    const paidSale = (pay) => ({ desc: 'بيع فيزا — صنف', price: 850, qty: 1, amount: 850, type: 'cash', pay, method: pay, dateStr: 'x', client: '', note: 'QR L01', prodId: 'p1' });
+    await kase(`sale with a payment method (pay+method)`, 'owner', 'allow', () => req('POST', `${br}/sales`, paidSale('visa'), OWNER));
+    await kase(`sale with a payment method (pay+method)`, 'employee', 'allow', () => req('POST', `${br}/sales`, paidSale('instapay'), EMP));
+    await kase(`sale with a payment method (pay+method)`, 'signed-out', 'deny', () => req('POST', `${br}/sales`, paidSale('wallet'), NOBODY));
     await kase(`delete ${br}/sales/s1 (🗑 on a sale)`, 'employee', 'deny', () => req('DELETE', `${br}/sales/s1`, undefined, EMP));
     await kase(`push ${br}/orders (customer at the shop)`, 'signed-out', 'allow', () => req('PUT', `${br}/orders/order-` + Date.now(), { name: 'زبونة', phone: '01000000000', items: [{ name: 'x', qty: 1 }], total: 100, status: 'pending' }, NOBODY));
     await kase(`update ${br}/orders/o1 status`, 'owner', 'allow', () => req('PATCH', `${br}/orders/o1`, { status: 'shipped' }, OWNER));
