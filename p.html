@@ -81,21 +81,52 @@ function render(d, code){
     '<div class="muted">السعر والمقاس بيتحدّثوا من المحل. لو حابب تحجز القطعة، كلّمنا على واتساب.</div>';
   el('foot').innerHTML = 'كود القطعة: <span dir="ltr" style="font-family:monospace">'+esc(code)+'</span>';
 }
-(function(){
+// قاعدة البيانات عليها App Check مفعّل، فأي قراءة محتاجة توكن — بنجيبه زي ما التطبيق بيعمل.
+var firebaseConfig = {
+  apiKey: "AIzaSyAb5F56079387_iS5WtnMsJ97NcdkfCqfo",
+  authDomain: "inotha-cc79c.firebaseapp.com",
+  databaseURL: "https://inotha-cc79c-default-rtdb.firebaseio.com",
+  projectId: "inotha-cc79c",
+  storageBucket: "inotha-cc79c.firebasestorage.app",
+  messagingSenderId: "678432411006",
+  appId: "1:678432411006:web:ac0104ed0ed02778bcf72f"
+};
+var APPCHECK_KEY = '6Lf1mUcuAAAAAHKWvMf-Q6edmsRFupk_51re8D3L';
+function loadScript(src){
+  return new Promise(function(res, rej){
+    var t=document.createElement('script'); t.src=src; t.onload=function(){res()}; t.onerror=function(){rej(new Error('load '+src))};
+    document.head.appendChild(t);
+  });
+}
+function boot(){
   var code = codeFromUrl();
   if(!code){ unavailable('الكود ناقص في الرابط.'); return }
-  var url = DB + '/public/' + encodeURIComponent(code) + '.json';
   var done = false;
-  var t = setTimeout(function(){ if(!done){ done = true; unavailable('النت بطيء شوية. جرّب تحديث الصفحة.') } }, 12000);
-  fetch(url, { cache: 'no-store' })
-    .then(function(r){ return r.json() })
-    .then(function(d){
-      if(done) return; done = true; clearTimeout(t);
-      if(!d || typeof d !== 'object'){ unavailable(); return }
-      render(d, code);
+  var t = setTimeout(function(){ if(!done){ done=true; unavailable('النت بطيء شوية. جرّب تحديث الصفحة.') } }, 18000);
+  var fail = function(){ if(done) return; done=true; clearTimeout(t); unavailable() };
+  loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js')
+    .then(function(){ return loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js') })
+    .then(function(){ return loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check-compat.js') })
+    .then(function(){
+      firebase.initializeApp(firebaseConfig);
+      var ready = Promise.resolve(null);
+      try{
+        if(firebase.appCheck){
+          var ac = firebase.appCheck();
+          ready = ac.activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(APPCHECK_KEY), true).then(function(){ return ac.getToken(false) }).catch(function(){ return null });
+        }
+      }catch(e){}
+      return ready.then(function(){ return firebase.database().ref('public/' + code).once('value') });
     })
-    .catch(function(){ if(done) return; done = true; clearTimeout(t); unavailable() });
-})();
+    .then(function(snap){
+      if(done) return;
+      var d = snap && snap.val ? snap.val() : null;
+      if(!d || typeof d !== 'object'){ done=true; clearTimeout(t); unavailable(); return }
+      done=true; clearTimeout(t); render(d, code);
+    })
+    .catch(fail);
+}
+boot();
 </script>
 </body>
 </html>
