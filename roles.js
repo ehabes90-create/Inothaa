@@ -8,7 +8,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v44';
+const APP_VER = 'v45';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -107,7 +107,7 @@ async function loadRole(u){
 function applyRole(){
   const owner = ROLE.role === 'owner';
   document.querySelectorAll('[data-owner-only]').forEach(n => { n.style.display = owner ? '' : 'none' });
-  const hide = ['nb-dash','nb-acc','nb-orders','nb-set'];
+  const hide = ['nb-dash','nb-acc','nb-orders','nb-set','nb-month'];
   hide.forEach(id => { const b = el(id); if(b) b.style.display = owner ? '' : 'none' });
   const tag = el('role-tag');
   if(tag){ tag.style.display=''; tag.textContent = owner ? '👑 مالك' : '👤 موظف'; tag.className = 'schip ' + (owner?'schip-o':'schip-e'); }
