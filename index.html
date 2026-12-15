@@ -557,8 +557,8 @@ function renderHome(){
     const inWish=wish.map(String).includes(String(p.id));
     const sizes=p.sizes||[], colors=p.colors||[];
     const inCart=Object.keys(cart).filter(k=>String(k).split('|')[0]===String(p.id)).reduce((a,k)=>a+cart[k],0);
-    const avail=availLabel(p.q);
-    const out=Number(p.q)<=0 || p.ok===false;
+    const avail=itemAvail(p);
+    const out=avail==='نفذ';
     return `<div class="spcard">
       <div class="spimg">${p.emoji||'👗'}
         ${p.badge?`<div class="spbadge ${p.badge==='hot'?'hot':''}">${p.badge==='new'?'جديد':'🔥'}</div>`:''}
@@ -585,7 +585,7 @@ function cartKey(id,size,color){ return String(id)+'|'+(size||'')+'|'+(color||''
 function setPick(id,k,v){ PICK[id]=Object.assign({size:'',color:''},PICK[id]||{}); PICK[id][k]=v; renderHome() }
 function addCart(id,btn){
   const p=findP(id); if(!p) return;
-  if(Number(p.q)<=0 || p.ok===false){ toast('القطعة دي نفذت دلوقتي','r'); return }
+  if(itemAvail(p)==='نفذ'){ toast('القطعة دي نفذت دلوقتي','r'); return }
   const pk=PICK[id]||{size:'',color:''};
   if((p.sizes||[]).length && !pk.size){ toast('اختاري المقاس الأول','r'); return }
   if((p.colors||[]).length && !pk.color){ toast('اختاري اللون الأول','r'); return }
@@ -817,7 +817,7 @@ async function loadCatalogue(){
       const e=all[k];
       if(!e || e.kind!=='prod' || !e.n) return;
       const item={ id:String(e.pid||k), name:String(e.n), price:Number(e.p)||0,
-        sizes:splitCsv(e.s), colors:splitCsv(e.c), ok:e.ok!==false, q:Number(e.q)||0,
+        sizes:splitCsv(e.s), colors:splitCsv(e.c), ok:e.ok!==false, av:String(e.av||''),
         cat:'', desc:'', emoji:'👗', badge:'', branch:(String(e.b)==='abaya'?'abaya':'ladies') };
       (item.branch==='abaya'?abaya:ladies).push(item);
     });
@@ -842,6 +842,12 @@ function availLabel(q){
   if(n<3) return 'العدد محدود جدًا';
   if(n<5) return 'العدد محدود';
   return 'متاح';
+}
+/* المتجر مبيشوفش العدد خالص — بيقرا الكلمة اللي التطبيق ناشرها */
+function itemAvail(p){
+  const a=String((p&&p.av)||'').trim();
+  if(a) return a;
+  return (p&&p.ok===false)?'نفذ':'متاح';
 }
 function pushOrder(node,ord){
   const send=()=>{ if(fbPush){ fbPush(`${node}/orders`,ord).catch(()=>queueOrder(node,ord)); } else { queueOrder(node,ord); } };
