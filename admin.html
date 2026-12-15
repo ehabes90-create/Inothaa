@@ -275,6 +275,10 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 #qr-big svg{width:100%;height:auto;display:block}
 #scan-msg{color:var(--t1,#2A2118);font-size:.85rem;text-align:center;min-height:2.4em;line-height:1.5;font-weight:600}
 #scan-list{width:100%;max-width:520px;overflow:auto;flex:1;min-height:56px}
+#scan-pay{display:none;width:100%;max-width:520px;gap:.4rem}
+#scan-pay.on{display:flex}
+#scan-pay .spay{flex:1;padding:.5rem .15rem;border-radius:10px;border:1px solid var(--b2,#D6C9B4);background:#fff;color:var(--t1,#2A2118);font-weight:700;font-size:.72rem;line-height:1.4}
+#scan-pay .spay.sel{background:var(--primary,#0E5F4A);border-color:var(--primary,#0E5F4A);color:#fff}
 #scan-commit{display:none;width:100%;max-width:520px;gap:.5rem;align-items:stretch}
 #scan-commit.on{display:flex}
 #scan-done{flex:1;padding:.85rem 1rem;border-radius:12px;border:none;background:var(--primary,#0E5F4A);color:#fff;font-weight:800;font-size:.95rem;box-shadow:0 6px 18px rgba(14,95,74,.28)}
@@ -354,7 +358,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v40</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v41</div>
   </div>
 </div>
 
@@ -602,6 +606,12 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
   <div class="scan-in">
     <input id="scan-manual" placeholder="أو اكتب الكود: L01" dir="ltr" onkeydown="if(event.key==='Enter')manualCode()">
     <button onclick="manualCode()">➕ ضيف الكود</button>
+  </div>
+  <div id="scan-pay">
+    <button class="spay sel" data-p="cash" onclick="setScanPay('cash')">💵<br>كاش</button>
+    <button class="spay" data-p="visa" onclick="setScanPay('visa')">💳<br>فيزا</button>
+    <button class="spay" data-p="instapay" onclick="setScanPay('instapay')">🏦<br>إنستاباي</button>
+    <button class="spay" data-p="wallet" onclick="setScanPay('wallet')">📱<br>محفظة</button>
   </div>
   <div id="scan-commit">
     <button id="scan-done" onclick="commitScanSale()">✅ إتمام البيع</button>
@@ -1737,6 +1747,7 @@ async function openScan(mode){
   scanMode = mode || scanModeNow();
   el('scan-ov').style.display='flex';
   el('scan-manual').value='';
+  scanPay='cash';
   renderScanLines();
   scanRetryShow(false); scanBindHide();
   scanLast=''; scanLastAt=0; scanFrameCode=''; scanFrameMissAt=0;   // فتح الكاميرا من جديد = امسح نفس الكود تاني
@@ -1755,7 +1766,12 @@ function closeScan(){
 }
 /* كود واحد = قطعة واحدة، مهما فضلت الكاميرا عليه. الكود مايتقبلش تاني غير لما يخرج من الكادر
    أو لما يتقرأ كود تاني في النص. الكتابة اليدوية مش داخلة في القفل ده — دي ضغطة مقصودة. */
-let scanFrameCode='', scanFrameMissAt=0;
+let scanPay='cash';   // طريقة الدفع في شاشة المسح — كاش هي الافتراضي
+function setScanPay(k){
+  scanPay = PAY_KEYS.indexOf(k)>-1 ? k : 'cash';
+  document.querySelectorAll('#scan-pay .spay').forEach(b=>b.classList.toggle('sel', b.dataset.p===scanPay));
+  scanCommitBar();
+}
 const SCAN_GONE_MS = 400;
 function scanFrameResult(val){
   if(!val){
@@ -2034,12 +2050,13 @@ async function commitScanSale(){
   if(!items.length){ scanMsg('لسه مفيش أصناف ممسوحة — امسح كود الأول', true); return }
   const b=el('scan-done');
   if(b && b.disabled) return;
-  const total=scanTotal(), pay=sPay||'cash';
+  const total=scanTotal(), pay=scanPay||'cash';
   if(b){ b.disabled=true; b.textContent='⏳ بنسجّل...' }
   let bad=0;
   for(const x of items){
     try{
-      await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type:'cash',pay,client:'',note:'QR '+codeOf(x.p),prodId:x.p.id});
+      // type بيفضل cash (ده اللي القواعد المنشورة بتقبله) — طريقة الدفع في pay ومتكررة في method
+      await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type:'cash',pay,method:pay,client:'',note:'QR '+codeOf(x.p),prodId:x.p.id});
       const curQ=(await rget(`stock/${x.p.id}`))||0;
       const newQ=Math.max(0,curQ-x.q);
       await rset(`stock/${x.p.id}`, newQ);
@@ -2050,17 +2067,22 @@ async function commitScanSale(){
   if(bad){ scanCommitBar(); scanMsg('مش عارف أسجّل '+bad+' صنف — جرّب تاني', true); return }
   clearScanCart();
   closeScan();
-  toast(`✅ تم البيع — ${fmt(total)} ج`,'g');
+  toast(`✅ تم البيع ${PAY_LABELS[pay]||''} — ${fmt(total)} ج`,'g');
+  scanPay='cash';
   sTab=0;
   try{ renderSales() }catch(e){}
 }
 function scanCommitBar(){
-  const bar=el('scan-commit'), b=el('scan-done');
+  const bar=el('scan-commit'), b=el('scan-done'), pick=el('scan-pay');
   if(!bar||!b) return;
   const items=scanCartItems(), n=items.reduce((a,x)=>a+x.q,0);
-  if(scanMode!=='sale' || !n){ bar.classList.remove('on'); return }
-  b.textContent=`✅ إتمام البيع كاش — ${fmt(scanTotal())} ج`;
+  if(scanMode!=='sale' || !n){ bar.classList.remove('on'); if(pick) pick.classList.remove('on'); return }
+  b.textContent=`✅ إتمام البيع ${PAY_LABELS[scanPay]||'كاش'} — ${fmt(scanTotal())} ج`;
   bar.classList.add('on');
+  if(pick){
+    pick.classList.add('on');
+    pick.querySelectorAll('.spay').forEach(x=>x.classList.toggle('sel', x.dataset.p===scanPay));
+  }
 }
 async function confirmSale(){
   if(scanCartItems().length) return recordSaleMulti();
