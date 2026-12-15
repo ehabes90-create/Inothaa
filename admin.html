@@ -190,6 +190,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .ometa{font-size:.78rem;color:var(--t2);line-height:1.85;margin-bottom:.58rem}
 .otot{font-weight:700;color:var(--primary);font-size:.84rem}
 .owarn{margin-top:.35rem;font-size:.73rem;font-weight:700;color:var(--red);background:var(--red-t);border-radius:8px;padding:.35rem .5rem;line-height:1.5}
+.onote{margin-top:.35rem;font-size:.73rem;font-weight:700;color:var(--t2);background:rgba(27,38,34,.06);border-radius:8px;padding:.35rem .5rem;line-height:1.5}
 .osel{width:100%;padding:.55rem .72rem;min-height:44px;background:var(--card);border:1.5px solid var(--b2);border-radius:8px;color:var(--t1);font-size:.82rem}
 .lr{display:flex;align-items:center;gap:.52rem;background:var(--card);border:1px solid var(--b);border-radius:var(--r2);padding:.68rem;margin-bottom:.42rem}
 .lic{font-size:1rem;width:25px;text-align:center}
@@ -394,7 +395,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v46</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v47</div>
   </div>
 </div>
 
@@ -1269,7 +1270,7 @@ function renderSales(){
     if(sTo) list=list.filter(s=>s.dateStr<=sTo);
     html=`${pbar}<input class="fi" id="sq" placeholder="🔍 ابحث في الوصف أو العميل" value="${esc(sQ)}" oninput="sQ=this.value;renderSales()" style="margin-bottom:.5rem">
     <div class="frow" style="margin-bottom:.6rem"><div class="fg"><label class="fl">من تاريخ</label><input class="fi" type="date" value="${sFrom}" onchange="sFrom=this.value;renderSales()"></div><div class="fg"><label class="fl">إلى تاريخ</label><input class="fi" type="date" value="${sTo}" onchange="sTo=this.value;renderSales()"></div></div>
-    ${!list.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد مبيعات</h3></div>`:list.slice().reverse().map((s,i)=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${esc(s.desc)}</div><div class="tm">${esc(s.dateStr)}${s.client?' · '+esc(s.client):''}${s.type!=='credit'?' · <span class="pay-tag">'+payIcon(s.pay)+' '+payLabel(s.pay)+'</span>':''}</div></div><div style="display:flex;align-items:center;gap:.33rem"><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div><button class="ibtn dbtn" data-k="${esc(s._key)}" onclick="delSale(this.dataset.k)">🗑️</button></div></div>`).join('')}`;
+    ${!list.length?`<div class="empty"><div class="eico">📋</div><h3>لا توجد مبيعات</h3></div>`:list.slice().reverse().map((s,i)=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${esc(s.desc)}</div><div class="tm">${esc(s.dateStr)}${s.client?' · '+esc(s.client):''}${s.type!=='credit'?' · <span class="pay-tag">'+payIcon(s.pay)+' '+payLabel(s.pay)+'</span>':(s.source==='order'?' · <span class="pay-tag">💵 عند الاستلام</span>':'')}</div></div><div style="display:flex;align-items:center;gap:.33rem"><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div><button class="ibtn dbtn" data-k="${esc(s._key)}" onclick="delSale(this.dataset.k)">🗑️</button></div></div>`).join('')}`;
   }
   el('sbody').innerHTML=html; if(sTab===1){ renderScanLines(); renderProdPick(); }
 }
@@ -1606,6 +1607,50 @@ function ordWarn(o){
   const c=ordCalc(o), t=Number(o&&o.total);
   return `<div class="owarn">⚠️ السعر مش مطابق لمجموع القطع — الطلب: ${isFinite(t)?fmt(t):'—'} ج · المحسوب: ${fmt(c)} ج</div>`;
 }
+
+/* ── الطلب: مطابقة الأصناف، وتخصم المخزون والبيع الآجل عند التأكيد ── */
+function ordPlain(o){ const c=Object.assign({}, o||{}); delete c._key; return c }
+function ordItemPid(it){ if(!it) return ''; const v=(it.pid!=null?it.pid:it.id); return v==null?'':String(v) }
+function ordMatchProduct(it, prods){
+  const pid=ordItemPid(it);
+  if(pid){
+    const byId=prods.filter(function(p){ return String(p.id)===pid });
+    if(byId.length===1) return byId[0];
+    if(byId.length>1) return null;
+  }
+  const nm=String((it&&it.name)||'').trim();
+  if(!nm) return null;
+  const byName=prods.filter(function(p){ return String(p.name||'').trim()===nm });
+  return byName.length===1?byName[0]:null;
+}
+function orderLines(o){
+  const prods=allP(), out={lines:[], missed:[]};
+  const its=(o&&Array.isArray(o.items))?o.items:[];
+  its.forEach(function(it){
+    const q=parseInt(it&&it.qty,10);
+    if(!q||q<=0) return;
+    const p=ordMatchProduct(it, prods);
+    if(!p){ out.missed.push(String((it&&it.name)||'—')); return }
+    out.lines.push({p:p, qty:q});
+  });
+  return out;
+}
+function ordShortHTML(o){
+  const parts=[];
+  (Array.isArray(o&&o.stockShort)?o.stockShort:[]).forEach(function(s){
+    parts.push('⚠️ المخزون مكفيش «'+esc(s.name)+'» — مطلوب '+fmt(s.asked)+' والمتاح '+fmt(s.had));
+  });
+  (Array.isArray(o&&o.stockMissed)?o.stockMissed:[]).forEach(function(n){
+    parts.push('⚠️ مفيش صنف مطابق في المخزون لـ «'+esc(n)+'» — البيع اتسجل من غير خصم');
+  });
+  return parts.length?('<div class="owarn">'+parts.join('<br>')+'</div>'):'';
+}
+function ordNotes(o){
+  let h='';
+  if(o&&o.reversed) h+='<div class="onote">↩️ الطلب اتلغى بعد التأكيد — المخزون رجع والمرتجع اتسجل</div>';
+  h+=ordShortHTML(o);
+  return h;
+}
 let oFilter='all';
 function renderOrders(){
   const orders=DATA.orders||[];
@@ -1618,16 +1663,103 @@ function renderOrders(){
   const scls={pending:'sp',confirmed:'sc2',shipped:'ssh',delivered:'sd',cancelled:'sx'};
   const slbl={pending:'⏳ معلق',confirmed:'✅ مؤكد',shipped:'🚚 شُحن',delivered:'📬 تسلَّم',cancelled:'❌ ملغي'};
   el('obody').innerHTML=!filtered.length?`<div class="empty"><div class="eico">🛒</div><h3>لا توجد طلبات</h3><p>طلبات العملاء ستظهر هنا فوراً عند ورودها</p></div>`
-    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(Array.isArray(o.items)?o.items:[]).map(it=>`${esc((it&&it.emoji)||'')} ${esc((it&&it.name)||'')} × ${esc((it&&it.qty)||'')}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(ordTotal(o))} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div>${ordWarn(o)}<div style="display:flex;gap:.4rem;align-items:center"><select class="osel" style="flex:1;min-width:0" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select>${(ROLE&&ROLE.role==='owner')?`<button class="ibtn dbtn" data-k="${esc(o._key)}" onclick="delOrder(this.dataset.k)" title="حذف الطلب">🗑️</button>`:''}</div></div>`).join('');
+    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(Array.isArray(o.items)?o.items:[]).map(it=>`${esc((it&&it.emoji)||'')} ${esc((it&&it.name)||'')} × ${esc((it&&it.qty)||'')}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(ordTotal(o))} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div>${ordWarn(o)}${ordNotes(o)}<div style="display:flex;gap:.4rem;align-items:center"><select class="osel" style="flex:1;min-width:0" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select>${(ROLE&&ROLE.role==='owner')?`<button class="ibtn dbtn" data-k="${esc(o._key)}" onclick="delOrder(this.dataset.k)" title="حذف الطلب">🗑️</button>`:''}</div></div>`).join('');
 }
 async function delOrder(key){
   if(!key) return;
   if(!(ROLE && ROLE.role==='owner')){ toast('مش مسموح','r'); return }
+  const od=(DATA.orders||[]).find(function(x){ return x._key===key });
+  if(od&&od.stockApplied&&!od.reversed){ toast('الطلب ده متخصم من المخزون — اعمل «إلغاء» الأول عشان البضاعة ترجع','r'); return }
   if(!confirm('حذف الطلب ده نهائي؟')) return;
   try{ await rdel('orders/'+key); toast('🗑️ الطلب اتحذف','g') }
   catch(e){ toast('مش قادر أحذف ('+((e&&e.code)||'')+')','r') }
 }
-async function updOrd(key,status){if(!key)return;await db.ref(`${CUR}/orders/${key}`).update({status});toast('✅ تم تحديث الطلب','g')}
+/* تأكيد الطلب: في تحديث واحد — خصم المخزون، سطر سجل لكل صنف، بيع آجل، ودين العميل */
+async function confirmOrder(key,o){
+  if(!o){ toast('الطلب مش موجود','r'); return }
+  if(o.stockApplied && !o.reversed){ toast('الطلب ده اتأكد قبل كده — مفيش خصم جديد','g'); return }
+  const m=orderLines(o);
+  const total=ordTotal(o);
+  const now=ts(), dateStr=dStr();
+  const hhmm=new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+  const shortId=String(o.id||'').slice(-4);
+  const upd={}, shorts=[];
+  m.lines.forEach(function(L){
+    const cur=Number((DATA.stock||{})[L.p.id])||0;
+    const take=Math.min(cur,L.qty);
+    const newQ=cur-take;
+    if(take<L.qty) shorts.push({name:L.p.name, asked:L.qty, had:cur});
+    upd[`${CUR}/stock/${L.p.id}`]=newQ;
+    upd[`${CUR}/stocklog/${db.ref(`${CUR}/stocklog`).push().key}`]=
+      {ts:now,dateStr,time:hhmm,prodId:String(L.p.id),name:L.p.name,code:codeOf(L.p),
+       qty:-take,stockBefore:cur,stockAfter:newQ,reason:'تأكيد طلب',mode:'order',note:'طلب #'+shortId,by:(ROLE&&ROLE.name)||''};
+  });
+  const saleKey=db.ref(`${CUR}/sales`).push().key;
+  const names=((Array.isArray(o.items)?o.items:[]).map(function(i){ return String((i&&i.name)||'')+' × '+String((i&&i.qty)||'') }).join(' + ')).slice(0,110);
+  upd[`${CUR}/sales/${saleKey}`]={ts:now,dateStr:dStr(),desc:('طلب #'+shortId+' — '+names).slice(0,140),
+    amount:total,type:'credit',pay:'cash',source:'order',client:String(o.name||''),note:'طلب #'+shortId,orderId:String(o.id||''),
+    items:(Array.isArray(o.items)?o.items:[]).map(function(i){ return {name:(i&&i.name)||'',qty:(i&&i.qty)||0,price:(i&&i.price)||0} })};
+  const cname=String(o.name||'').trim();
+  if(cname && total>0){
+    const ex=(DATA.creds||[]).find(function(c){ return String(c.name||'').trim()===cname });
+    if(ex&&ex._key) upd[`${CUR}/creds/${ex._key}`]=Object.assign(ordPlain(ex),{amount:(Number(ex.amount)||0)+total,lastDate:dateStr});
+    else upd[`${CUR}/creds/${db.ref(`${CUR}/creds`).push().key}`]={name:cname,amount:total,paid:0,date:dateStr,lastDate:dateStr};
+  }
+  const stamp=Object.assign(ordPlain(o),{status:'confirmed',stockApplied:true,saleId:saleKey,stockShort:shorts,stockMissed:m.missed,appliedAt:now});
+  stamp.reversed=false; delete stamp.reversedAt;
+  upd[`${CUR}/orders/${key}`]=stamp;
+  try{
+    await db.ref().update(upd);
+    toast((shorts.length||m.missed.length)?'✅ الطلب اتأكد والبيع اتسجل — بص على ملاحظات المخزون':'✅ الطلب اتأكد — المخزون اخصم والبيع اتسجل آجل','g');
+    renderOrders(); renderDash();
+  }catch(e){
+    const c=(e&&(e.code||e.message))||'';
+    toast(/permission|denied/i.test(c)?'مش قادر أأكد الطلب — صلاحية قاعدة البيانات':'مش قادر أأكد الطلب ('+c+')','r');
+  }
+}
+/* إلغاء طلب اتأكد: البضاعة ترجع للمخزون، والبيع يتعكس بسطر مرتجع — مش بحذف سطر البيع */
+async function cancelConfirmedOrder(key,o,newStatus){
+  if(o.reversed){ toast('الطلب ده اتلغى قبل كده','g'); return }
+  const m=orderLines(o);
+  const total=ordTotal(o);
+  const now=ts(), dateStr=dStr();
+  const hhmm=new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+  const shortId=String(o.id||'').slice(-4);
+  const upd={};
+  m.lines.forEach(function(L){
+    const cur=Number((DATA.stock||{})[L.p.id])||0;
+    const newQ=cur+L.qty;
+    upd[`${CUR}/stock/${L.p.id}`]=newQ;
+    upd[`${CUR}/stocklog/${db.ref(`${CUR}/stocklog`).push().key}`]=
+      {ts:now,dateStr,time:hhmm,prodId:String(L.p.id),name:L.p.name,code:codeOf(L.p),
+       qty:L.qty,stockBefore:cur,stockAfter:newQ,reason:'إلغاء طلب',mode:'order',note:'طلب #'+shortId,by:(ROLE&&ROLE.name)||''};
+  });
+  upd[`${CUR}/sales/${db.ref(`${CUR}/sales`).push().key}`]={ts:now,dateStr:dStr(),
+    desc:('إلغاء طلب #'+shortId+' — '+String(o.name||'')).slice(0,140),amount:total,type:'return',pay:'cash',source:'order',
+    client:String(o.name||''),note:'طلب #'+shortId,orderId:String(o.id||''),returnOf:String(o.saleId||'')};
+  const cname=String(o.name||'').trim();
+  if(cname && total>0){
+    const ex=(DATA.creds||[]).find(function(c){ return String(c.name||'').trim()===cname });
+    if(ex&&ex._key) upd[`${CUR}/creds/${ex._key}`]=Object.assign(ordPlain(ex),{amount:Math.max(0,(Number(ex.amount)||0)-total),lastDate:dateStr});
+  }
+  upd[`${CUR}/orders/${key}`]=Object.assign(ordPlain(o),{status:(newStatus||'cancelled'),reversed:true,reversedAt:now});
+  try{
+    await db.ref().update(upd);
+    toast('↩️ الطلب اتلغى — المخزون رجع والمرتجع اتسجل','g');
+    renderOrders(); renderDash();
+  }catch(e){
+    const c=(e&&(e.code||e.message))||'';
+    toast(/permission|denied/i.test(c)?'مش قادر ألغي الطلب — صلاحية قاعدة البيانات':'مش قادر ألغي الطلب ('+c+')','r');
+  }
+}
+async function updOrd(key,status){
+  if(!key) return;
+  const o=(DATA.orders||[]).find(function(x){ return x._key===key });
+  if(status==='confirmed') return confirmOrder(key,o);
+  if(o&&o.stockApplied&&!o.reversed&&(status==='cancelled'||status==='pending')) return cancelConfirmedOrder(key,o,status);
+  await db.ref(`${CUR}/orders/${key}`).update({status});
+  toast('✅ تم تحديث الطلب','g');
+}
 
 // ══════════════════════════════════════════
 //  TOAST
