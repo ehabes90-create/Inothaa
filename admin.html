@@ -189,6 +189,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .sp{background:var(--amber-t);color:var(--amber);border-color:#EFD9B0}.sc2{background:var(--green-t);color:var(--green);border-color:#BFDCCE}.ssh{background:var(--blue-t);color:var(--blue);border-color:#C3D9EA}.sd{background:var(--primary);color:#fff;border-color:var(--primary)}.sx{background:var(--red-t);color:var(--red);border-color:#F0C6C0}
 .ometa{font-size:.78rem;color:var(--t2);line-height:1.85;margin-bottom:.58rem}
 .otot{font-weight:700;color:var(--primary);font-size:.84rem}
+.owarn{margin-top:.35rem;font-size:.73rem;font-weight:700;color:var(--red);background:var(--red-t);border-radius:8px;padding:.35rem .5rem;line-height:1.5}
 .osel{width:100%;padding:.55rem .72rem;min-height:44px;background:var(--card);border:1.5px solid var(--b2);border-radius:8px;color:var(--t1);font-size:.82rem}
 .lr{display:flex;align-items:center;gap:.52rem;background:var(--card);border:1px solid var(--b);border-radius:var(--r2);padding:.68rem;margin-bottom:.42rem}
 .lic{font-size:1rem;width:25px;text-align:center}
@@ -393,7 +394,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v45</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v46</div>
   </div>
 </div>
 
@@ -1208,7 +1209,7 @@ function renderDash(){
   el('d-chart').innerHTML=cd.map(c=>{const h=Math.max(3,Math.round(c.val/mx*100));return`<div class="bc"><div class="bv">${c.val>0?(c.val/1000).toFixed(1)+'k':''}</div><div class="bw"><div class="b bgold" style="height:${h}%"></div></div><div class="bl2">${c.lbl}</div></div>`}).join('');
   const pend=(orders||[]).filter(o=>o.status==='pending').slice(-3).reverse();
   el('d-orders').innerHTML=!pend.length?`<div class="al alg"><div class="aic">✅</div><div class="atx"><strong>لا توجد طلبات معلقة</strong></div></div>`
-    :pend.map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill sp">⏳ معلق</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>${esc(o.dateStr)} | 💰 ${fmt(o.total)} ج</div><div style="display:flex;gap:.42rem"><button class="btn btn-green btn-sm" data-k="${esc(o._key)}" onclick="updOrd(this.dataset.k,'confirmed')">✅ تأكيد</button><button class="btn btn-red btn-sm" data-k="${esc(o._key)}" onclick="updOrd(this.dataset.k,'cancelled')">❌ إلغاء</button></div></div>`).join('');
+    :pend.map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill sp">⏳ معلق</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>${esc(o.dateStr)} | 💰 ${fmt(ordTotal(o))} ج</div><div style="display:flex;gap:.42rem"><button class="btn btn-green btn-sm" data-k="${esc(o._key)}" onclick="updOrd(this.dataset.k,'confirmed')">✅ تأكيد</button><button class="btn btn-red btn-sm" data-k="${esc(o._key)}" onclick="updOrd(this.dataset.k,'cancelled')">❌ إلغاء</button></div></div>`).join('');
   const low=prods.filter(p=>(stock[p.id]||0)<=20).sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).slice(0,3);
   el('d-low').innerHTML=!low.length?'':low.map(p=>{const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div></div></div></div>`}).join('');
   checkNotifs();
@@ -1587,6 +1588,24 @@ async function delItem(path,key){if(!key||!confirm('حذف؟'))return;await db.r
 // ══════════════════════════════════════════
 //  ORDERS (realtime from Firebase)
 // ══════════════════════════════════════════
+/* مجموع القطع من السعر والكمية اللي الطلب جايبهم — لو مختلف عن الإجمالي المرسل بنعرض الاتنين */
+function ordCalc(o){
+  const its=(o&&Array.isArray(o.items))?o.items:[];
+  let s=0;
+  its.forEach(function(i){ const p=Number(i&&i.price), q=Number(i&&i.qty); if(isFinite(p)&&isFinite(q)&&p>0&&q>0) s+=p*q });
+  return s;
+}
+function ordMismatch(o){
+  const c=ordCalc(o), t=Number(o&&o.total);
+  if(!(c>0)) return false;
+  return !isFinite(t) || Math.abs(c-t)>0.5;
+}
+function ordTotal(o){ return ordMismatch(o)?ordCalc(o):Number((o&&o.total)||0) }
+function ordWarn(o){
+  if(!ordMismatch(o)) return '';
+  const c=ordCalc(o), t=Number(o&&o.total);
+  return `<div class="owarn">⚠️ السعر مش مطابق لمجموع القطع — الطلب: ${isFinite(t)?fmt(t):'—'} ج · المحسوب: ${fmt(c)} ج</div>`;
+}
 let oFilter='all';
 function renderOrders(){
   const orders=DATA.orders||[];
@@ -1599,7 +1618,7 @@ function renderOrders(){
   const scls={pending:'sp',confirmed:'sc2',shipped:'ssh',delivered:'sd',cancelled:'sx'};
   const slbl={pending:'⏳ معلق',confirmed:'✅ مؤكد',shipped:'🚚 شُحن',delivered:'📬 تسلَّم',cancelled:'❌ ملغي'};
   el('obody').innerHTML=!filtered.length?`<div class="empty"><div class="eico">🛒</div><h3>لا توجد طلبات</h3><p>طلبات العملاء ستظهر هنا فوراً عند ورودها</p></div>`
-    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(Array.isArray(o.items)?o.items:[]).map(it=>`${esc((it&&it.emoji)||'')} ${esc((it&&it.name)||'')} × ${esc((it&&it.qty)||'')}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(o.total)} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div><div style="display:flex;gap:.4rem;align-items:center"><select class="osel" style="flex:1;min-width:0" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select>${(ROLE&&ROLE.role==='owner')?`<button class="ibtn dbtn" data-k="${esc(o._key)}" onclick="delOrder(this.dataset.k)" title="حذف الطلب">🗑️</button>`:''}</div></div>`).join('');
+    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(Array.isArray(o.items)?o.items:[]).map(it=>`${esc((it&&it.emoji)||'')} ${esc((it&&it.name)||'')} × ${esc((it&&it.qty)||'')}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(ordTotal(o))} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div>${ordWarn(o)}<div style="display:flex;gap:.4rem;align-items:center"><select class="osel" style="flex:1;min-width:0" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select>${(ROLE&&ROLE.role==='owner')?`<button class="ibtn dbtn" data-k="${esc(o._key)}" onclick="delOrder(this.dataset.k)" title="حذف الطلب">🗑️</button>`:''}</div></div>`).join('');
 }
 async function delOrder(key){
   if(!key) return;
@@ -2624,7 +2643,7 @@ function backupCSV(){
   sec('الحسابات — الالتزامات'); push('البند','الإجمالي','المتبقي','منتهي');
   (DATA.obligs||[]).forEach(o=>push(o.name,o.total,o.remaining,o.done?'نعم':'لا'));
   sec('الطلبات'); push('رقم الطلب','العميل','الهاتف','العنوان','التاريخ','الأصناف','الإجمالي','الدفع','الحالة');
-  (DATA.orders||[]).forEach(o=>push(o.id,o.name,o.phone,o.address||'',o.dateStr,(Array.isArray(o.items)?o.items:[]).map(i=>((i&&i.name)||'')+' × '+((i&&i.qty)||'')).join(' | '),o.total,o.pay==='cash'?'عند الاستلام':'إلكتروني',o.status));
+  (DATA.orders||[]).forEach(o=>push(o.id,o.name,o.phone,o.address||'',o.dateStr,(Array.isArray(o.items)?o.items:[]).map(i=>((i&&i.name)||'')+' × '+((i&&i.qty)||'')).join(' | '),ordTotal(o),o.pay==='cash'?'عند الاستلام':'إلكتروني',o.status));
   const csv='\ufeff'+rows.join('\r\n');
   saveFileIosAware(new Blob([csv],{type:'text/csv;charset=utf-8'}), 'anotha-'+B+'-'+new Date().toISOString().slice(0,10)+'.csv', 'نزلت النسخة الاحتياطية');
 }
