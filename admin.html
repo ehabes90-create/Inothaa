@@ -275,6 +275,34 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 #qr-big svg{width:100%;height:auto;display:block}
 #scan-msg{color:var(--t1,#2A2118);font-size:.85rem;text-align:center;min-height:2.4em;line-height:1.5;font-weight:600}
 #scan-list{width:100%;max-width:520px;overflow:auto;flex:1;min-height:56px}
+#scan-mode{display:none;width:100%;max-width:520px;gap:.4rem}
+#scan-mode.on{display:flex}
+#scan-mode .smt-btn{flex:1;padding:.45rem .3rem;border-radius:10px;border:1px solid var(--b2,#D6C9B4);background:#fff;color:var(--t1,#2A2118);font-weight:700;font-size:.78rem}
+#scan-mode .smt-btn.sel{background:var(--primary,#0E5F4A);border-color:var(--primary,#0E5F4A);color:#fff}
+#scan-card{display:none;position:absolute;inset:0;background:rgba(27,38,34,.55);z-index:20;align-items:center;justify-content:center;padding:1rem}
+#scan-card.on{display:flex}
+#scan-card .scard{background:var(--card,#fff);border-radius:16px;padding:1rem;width:100%;max-width:420px;max-height:86vh;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+#scan-card .sch{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
+#scan-card .sch b{font-size:.9rem;color:var(--t2,#6B6152)}
+#scan-card .sch button{border:none;background:transparent;font-size:1.15rem;color:var(--t2,#6B6152)}
+#scan-card .srow{display:flex;align-items:center;gap:.6rem;margin-bottom:.6rem}
+#scan-card .semo{width:48px;height:48px;border-radius:12px;background:var(--primary-t,#E2EFE9);display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex:0 0 auto}
+#scan-card .sname{font-weight:800;font-size:1rem;color:var(--t1,#2A2118)}
+#scan-card .scat{font-size:.75rem;color:var(--t2,#6B6152)}
+#scan-card .sgrid{display:flex;gap:.5rem;margin-bottom:.5rem}
+#scan-card .sgrid>div{flex:1;background:var(--bg,#FAF6EF);border:1px solid var(--b,#E4DCCC);border-radius:12px;padding:.5rem .6rem}
+#scan-card .sgrid span{display:block;font-size:.7rem;color:var(--t2,#6B6152);margin-bottom:.15rem}
+#scan-card .sgrid b{font-size:1rem;font-variant-numeric:tabular-nums;color:var(--t1,#2A2118)}
+#scan-card .sline2{display:flex;justify-content:space-between;gap:.6rem;padding:.4rem 0;border-bottom:1px dashed var(--b,#E4DCCC);font-size:.82rem}
+#scan-card .sline2:last-of-type{border-bottom:none}
+#scan-card .sline2 span{color:var(--t2,#6B6152)}
+#scan-card .sline2 b{color:var(--t1,#2A2118)}
+#scan-card .pickrow{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.2rem}
+#scan-card .pick{padding:.5rem .8rem;border-radius:10px;border:1px solid var(--b2,#D6C9B4);background:#fff;color:var(--t1,#2A2118);font-weight:700;font-size:.85rem;min-width:2.6rem}
+#scan-card .pick.sel{background:var(--primary,#0E5F4A);border-color:var(--primary,#0E5F4A);color:#fff}
+#scan-card .sacts{display:flex;gap:.5rem;margin-top:.7rem;align-items:stretch}
+#scan-card .sacts .btn{flex:1;margin:0;white-space:nowrap;min-height:0;padding:.8rem .5rem;font-size:.92rem}
+#scan-card .sacts .btn-out{flex:0 0 auto;padding:.8rem 1rem}
 #scan-pay{display:none;width:100%;max-width:520px;gap:.4rem}
 #scan-pay.on{display:flex}
 #scan-pay .spay{flex:1;padding:.5rem .15rem;border-radius:10px;border:1px solid var(--b2,#D6C9B4);background:#fff;color:var(--t1,#2A2118);font-weight:700;font-size:.72rem;line-height:1.4}
@@ -358,7 +386,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v41</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v43</div>
   </div>
 </div>
 
@@ -594,6 +622,10 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 <button id="fab-scan" onclick="openScan()" aria-label="مسح كود QR">📷</button>
 
 <div id="scan-ov">
+  <div id="scan-mode">
+    <button class="smt-btn" data-m="lookup" onclick="setScanMode('lookup')">🔍 استعلام</button>
+    <button class="smt-btn" data-m="sale" onclick="setScanMode('sale')">⚡ بيع سريع</button>
+  </div>
   <div class="sv">
     <video id="scan-video" playsinline muted></video>
     <div class="frame"></div>
@@ -617,6 +649,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <button id="scan-done" onclick="commitScanSale()">✅ إتمام البيع</button>
     <button id="scan-clear" onclick="clearScanCart()">🧺 تفريغ</button>
   </div>
+  <div id="scan-card"></div>
   <canvas id="scan-canvas" style="display:none"></canvas>
 </div>
 
@@ -1329,6 +1362,7 @@ function renderStock(){
     <div class="fg"><label class="fl">📝 اسم المنتج *</label><input class="fi" id="nn" placeholder="اسم المنتج" oninput="el('pnm').textContent=this.value||'اسم المنتج'"></div>
     <div class="fg"><label class="fl">🏷️ الكود على الملصق (اختياري)</label><input class="fi" id="ncode" placeholder="مثال: ONO-0001" dir="ltr" autocapitalize="characters"></div>
     <div class="frow"><div class="fg"><label class="fl">💰 سعر البيع *</label><input class="fi" type="number" id="npr" placeholder="0"></div><div class="fg"><label class="fl">🔢 الكمية الأولية *</label><input class="fi" type="number" id="nq" placeholder="0"></div></div>
+    <div class="frow"><div class="fg"><label class="fl">📏 المقاسات</label><input class="fi" id="nsizes" placeholder="S, M, L, XL" dir="ltr"></div><div class="fg"><label class="fl">🎨 الألوان</label><input class="fi" id="ncolors" placeholder="أسود, كحلي"></div></div>
     <div class="frow"><div class="fg"><label class="fl">⚠️ حد التنبيه</label><input class="fi" type="number" id="na" value="5"></div><div class="fg"><label class="fl">📂 الفئة *</label><select class="fs" id="ncat">${cats.map(c=>`<option>${c}</option>`).join('')}</select></div></div>
     <div class="fg"><label class="fl">🎨 أيقونة</label><div class="epick" id="epick">${['👗','👚','👖','🎀','🖤','✨','🌸','👘','🧕','💜','🤍','🌙','💃','👕','🕊️','💎','🌺','🏃'].map((e,i)=>`<button class="ep ${i===0?'on':''}" onclick="pickEm('${e}',this)">${e}</button>`).join('')}</div><input type="hidden" id="nem" value="👗"></div>
     <div style="background:var(--bg);border:1px solid var(--b);border-radius:var(--r2);padding:.68rem;text-align:center;margin-bottom:.82rem"><span id="pem" style="font-size:1.75rem">👗</span><span id="pnm" style="font-weight:700;margin-right:.5rem;font-size:.9rem">اسم المنتج</span></div>
@@ -1443,9 +1477,12 @@ async function addProd(){
     if(clash){ toast('الكود ده مستخدم بالفعل على «'+clash.name+'»','r'); return }
     code=wanted;
   }
-  const prod={id:'c'+ts(),code,name,price,alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗'};
+  const prod={id:'c'+ts(),code,name,price,alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗',
+    sizes:splitList(el('nsizes')?.value||'').join(', '), colors:splitList(el('ncolors')?.value||'').join(', ')};
   await rpush('custom',prod);
   await rset(`stock/${prod.id}`,qty);
+  DATA.stock=Object.assign({}, DATA.stock||{}, {[prod.id]:qty});
+  syncPublicLabels(prod);
   toast(`✅ "${name}" أُضيف للموقع فوراً`,'g');iTab=0;renderStock();
 }
 
@@ -1631,6 +1668,47 @@ const findByCode = c => {
   if(hit && hit.prodId){ const bp = allP().find(p=>String(p.id)===String(hit.prodId)); if(bp) return bp }
   return allP().find(p=>normCode(p.code)===k) || allP().find(p=>String(p.id)===k) || null;
 };
+/* ── المقاسات والألوان: نص بفواصل، بنقسّمه ونشيل الفراغات والتكرار ── */
+function splitList(v){
+  const raw = Array.isArray(v) ? v.join(',') : String(v==null?'':v);
+  const out=[];
+  raw.split(/[,،;\n]+/).forEach(x=>{ const t=String(x||'').trim(); if(t && !out.some(y=>y.toLowerCase()===t.toLowerCase())) out.push(t) });
+  return out;
+}
+const sizesOf = p => splitList(p && p.sizes);
+const colorsOf = p => splitList(p && p.colors);
+const normSize = v => String(v||'').trim().toUpperCase();
+/* رقم الملصق = ملصق الصنف (ONO-…) لو مربوط، وإلا كود الصنف. ملصق واحد للصنف. */
+function labelIdOf(p){ return normCode(labelCodeOf(p) || codeOf(p)) }
+/* الملصق ممكن يوصل نص (C001-L) أو رابط (?c=C001-L) — بنطلّع الكود من الاتنين */
+function labelFromRaw(raw){
+  let t=String(raw||'').trim();
+  if(/^https?:\/\//i.test(t)){
+    const m=t.match(/[?&]c=([^&#\s]+)/i);
+    t = m ? m[1] : (t.split('#')[0].split('?')[0].split('/').pop()||'');
+  }
+  try{ t=decodeURIComponent(t) }catch(e){}
+  return normCode(t);
+}
+/* الملصق بيرجع للصنف: نص قديم (L01) أو رابط (?c=ONO-0001) — الاتنين بيوصلوا لنفس الصنف */
+function resolveScan(raw){
+  const k=labelFromRaw(raw); if(!k) return {p:null, size:''};
+  const hit=labelCodes()[k];
+  if(hit && hit.prodId){ const bp=allP().find(p=>String(p.id)===String(hit.prodId)); if(bp) return {p:bp, size:''} }
+  return {p:findByCode(k)||null, size:''};
+}
+/* ── مرايا الصفحة العامة: public/<رقم الملصق> = {n,p,sz,s,c,ok} ──
+   بتتكتب مع كل تعديل صنف. لو القواعد لسه مش منشورة بترجع مرفوضة وبنعديها بهدوء. */
+const PUB_ROOT='public';
+function pubRecord(p){
+  const q=(DATA.stock||{})[p.id]||0;
+  return { n:String(p.name||''), p:Number(p.price)||0,
+           s:sizesOf(p).join(', '), c:colorsOf(p).join(', '), ok:q>0 };
+}
+async function syncPublicLabels(p){
+  if(!p) return 0;
+  try{ await db.ref(`${PUB_ROOT}/${labelIdOf(p)}`).set(pubRecord(p)); return 1 }catch(e){ return 0 }
+}
 
 /* ── install ── */
 let deferredPrompt=null;
@@ -1746,6 +1824,7 @@ async function startCamera(){
 async function openScan(mode){
   scanMode = mode || scanModeNow();
   el('scan-ov').style.display='flex';
+  closeScanCard(); syncScanMode();
   el('scan-manual').value='';
   scanPay='cash';
   renderScanLines();
@@ -1760,7 +1839,7 @@ function closeScan(){
   clearTimeout(scanWatch); scanWatch=null; scanFrames=0; scanBusy=false;
   scanFrameCode=''; scanFrameMissAt=0;
   if(scanStream){ try{ scanStream.getTracks().forEach(t=>t.stop()) }catch(e){}; scanStream=null }
-  scanRetryShow(false); scanBindHide(); closeBind();
+  scanRetryShow(false); scanBindHide(); closeBind(); closeScanCard();
   scanMsg(scanInitialMsg());
   el('scan-ov').style.display='none';
 }
@@ -1818,12 +1897,17 @@ function manualCode(){
 function onCode(raw, manual){
   const c=normCode(raw), now=Date.now();
   if(!manual && c===scanLast && now-scanLastAt<1500) return;
-  const p=findByCode(raw);
+  const hit=resolveScan(raw);
+  const p=hit.p;
   if(!p){ scanLast=c; scanLastAt=now; scanMsg('مفيش صنف بالكود: '+raw, true); scanBindOffer(c); return }
   scanBindHide();
   scanLast=c; scanLastAt=now;
   if(navigator.vibrate) navigator.vibrate(35);
-  if(scanMode==='sale'){ addScanLine(p); scanMsg('✅ '+p.name+' — في السلة'); }
+  if(scanMode==='sale'){
+    if(needsPick(p)){ showPickCard(p); scanMsg('اختار '+pickAsk(p)+' وبعدها أضف للبيع'); }
+    else { addScanLine(p); scanMsg('✅ '+p.name+' — في السلة'); }
+  }
+  else if(scanMode==='lookup'){ showScanCard(p); scanMsg('🔍 '+p.name+' — ' + fmt((DATA.stock||{})[p.id]||0) + ' قطعة في المخزون'); }
   else if(scanMode==='stock'){ closeScan(); openStockQuick(p); }
   else { closeScan(); toast(p.emoji+' '+p.name+' — '+fmt(p.price)+' ج','g'); }
 }
@@ -1841,6 +1925,7 @@ function editProd(id){
     <div class="fg"><label class="fl">📝 الاسم</label><input class="fi" id="pe-name" value="${esc(p.name)}"></div>
     <div class="frow"><div class="fg"><label class="fl">💰 السعر</label><input class="fi" type="number" id="pe-price" value="${esc(p.price)}"></div><div class="fg"><label class="fl">📂 الفئة</label><select class="fs" id="pe-cat">${CATS.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
     <div class="fg"><label class="fl">🔖 كود الصنف نفسه</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
+    <div class="frow"><div class="fg"><label class="fl">📏 المقاسات</label><input class="fi" id="pe-sizes" value="${esc(sizesOf(p).join(', '))}" placeholder="S, M, L" dir="ltr"></div><div class="fg"><label class="fl">🎨 الألوان</label><input class="fi" id="pe-colors" value="${esc(colorsOf(p).join(', '))}" placeholder="أسود, كحلي"></div></div>
     <div class="fg" style="background:var(--bg);border:1px solid var(--b);border-radius:12px;padding:.6rem">
       <label class="fl">🏷️ ملصق الصنف</label>
       <div id="pe-lbl" style="font-family:monospace;font-size:.8rem;font-weight:700;margin-bottom:.45rem">${labelCodeOf(p) ? 'مربوط بـ ' + esc(labelCodeOf(p)) : 'من غير ملصق'}</div>
@@ -1897,15 +1982,18 @@ async function saveProdEdit(id){
   if(!name){ toast('الاسم مطلوب','r'); return }
   if(!price||price<=0){ toast('السعر مش صح','r'); return }
   if(code && allP().some(x=>String(x.id)!==String(id) && normCode(x.code)===code)){ toast('الكود ده مستخدم على صنف تاني','r'); return }
+  const sizes=splitList(el('pe-sizes')?.value||'').join(', '), colors=splitList(el('pe-colors')?.value||'').join(', ');
+  const patch={name,price,cat,code:code||p.code,sizes,colors};
   try{
-    if(p._key) await db.ref(`${CUR}/custom/${p._key}`).update({name,price,cat,code:code||p.code});
+    if(p._key) await db.ref(`${CUR}/custom/${p._key}`).update(patch);
     else {
-      await db.ref(`${CUR}/custom/${META_KEY}`).update({name:META_KEY, ['edits/'+id]:{name,price,cat,code:code||p.code}});
-      optimisticMeta('edits', id, {name,price,cat,code:code||p.code});
+      await db.ref(`${CUR}/custom/${META_KEY}`).update({name:META_KEY, ['edits/'+id]:patch});
+      optimisticMeta('edits', id, patch);
     }
     closeProdEdit();
     toast('✅ اتعدّل','g');
     renderStock();
+    syncPublicLabels(Object.assign({}, p, patch));
   }catch(e){ toast('مش قادر أعدّل الصنف — محتاج صلاحية','r') }
 }
 async function delProd(id){
@@ -2017,15 +2105,24 @@ async function doBind(prodId){
 
 /* ── sale lines (scan → cart) ── */
 let saleCart={};
-function addScanLine(p){ saleCart[p.id]=(saleCart[p.id]||0)+1; renderScanLines() }
-function scanCartItems(){ return Object.keys(saleCart).map(id=>({p:allP().find(x=>String(x.id)===String(id)),q:saleCart[id]})).filter(x=>x.p) }
+const cartKey = (id,size,color) => [String(id), normSize(size)||'', String(color||'').trim()].join('|');
+function addScanLine(p,size,color){ const k=cartKey(p.id,size,color); saleCart[k]=(saleCart[k]||0)+1; renderScanLines() }
+function scanCartItems(){
+  return Object.keys(saleCart).map(k=>{
+    const parts=k.split('|');
+    const id=parts[0], size=parts[1]||'', color=parts[2]||'';
+    const p=allP().find(x=>String(x.id)===String(id));
+    return p ? {k, p, size, color, q:saleCart[k]} : null;
+  }).filter(Boolean);
+}
+const pickNote = x => [x.size?'مقاس '+x.size:'', x.color||''].filter(Boolean).join(' · ');
 function scanTotal(){ return scanCartItems().reduce((a,x)=>a+x.p.price*x.q,0) }
 function scanLinesHTML(){
   const items=scanCartItems();
   if(!items.length) return '';
   return `<div class="scan-lines"><div class="ctitle" style="margin-bottom:.4rem">📷 القطع الممسوحة (${items.reduce((a,x)=>a+x.q,0)})</div>` +
-    items.map(x=>`<div class="scan-line"><div class="slt"><span class="n">${esc(x.p.emoji)} ${esc(x.p.name)}</span><span class="c">${esc(codeOf(x.p))}</span></div>
-      <div class="slb"><button class="sq" data-k="${esc(x.p.id)}" onclick="scanStep(this.dataset.k,-1)">−</button><b style="min-width:1.2em;text-align:center">${x.q}</b><button class="sq" data-k="${esc(x.p.id)}" onclick="scanStep(this.dataset.k,1)">+</button>
+    items.map(x=>`<div class="scan-line"><div class="slt"><span class="n">${esc(x.p.emoji)} ${esc(x.p.name)}${pickNote(x)?' — '+esc(pickNote(x)):''}</span><span class="c">${esc(labelIdOf(x.p))}</span></div>
+      <div class="slb"><button class="sq" data-k="${esc(x.k)}" onclick="scanStep(this.dataset.k,-1)">−</button><b style="min-width:1.2em;text-align:center">${x.q}</b><button class="sq" data-k="${esc(x.k)}" onclick="scanStep(this.dataset.k,1)">+</button>
       <span class="p">${fmt(x.p.price*x.q)} ج</span></div></div>`).join('') +
     `<div style="display:flex;justify-content:space-between;gap:.5rem;padding-top:.5rem;font-weight:700"><span>الإجمالي</span><span style="color:var(--primary);white-space:nowrap;font-variant-numeric:tabular-nums">${fmt(scanTotal())} ج</span></div></div>`;
 }
@@ -2056,7 +2153,8 @@ async function commitScanSale(){
   for(const x of items){
     try{
       // type بيفضل cash (ده اللي القواعد المنشورة بتقبله) — طريقة الدفع في pay ومتكررة في method
-      await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type:'cash',pay,method:pay,client:'',note:'QR '+codeOf(x.p),prodId:x.p.id});
+      const szLabel=normSize(x.size), colLabel=String(x.color||'').trim();
+      await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name+(pickNote(x)?' — '+pickNote(x):''),size:szLabel,color:colLabel,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type:'cash',pay,method:pay,client:'',note:'QR '+labelIdOf(x.p),prodId:x.p.id});
       const curQ=(await rget(`stock/${x.p.id}`))||0;
       const newQ=Math.max(0,curQ-x.q);
       await rset(`stock/${x.p.id}`, newQ);
@@ -2071,6 +2169,105 @@ async function commitScanSale(){
   scanPay='cash';
   sTab=0;
   try{ renderSales() }catch(e){}
+}
+/* ── كارت الصنف: مسحة واحدة تشوف بيها الصنف من غير ما تبيع حاجة ── */
+function showScanCard(p){
+  const box=el('scan-card'); if(!box) return;
+  const q=(DATA.stock||{})[p.id]||0, lbl=labelCodeOf(p);
+  const sizes=sizesOf(p).join(' / '), colors=colorsOf(p).join(' / ');
+  box.innerHTML=`<div class="scard">
+    <div class="sch"><b>🔍 كارت الصنف</b><button onclick="closeScanCard()" aria-label="قفل الكارت">✕</button></div>
+    <div class="srow"><div class="semo">${esc(p.emoji||'👗')}</div><div><div class="sname">${esc(p.name)}</div><div class="scat">${esc(p.cat||'')}</div></div></div>
+    <div class="sgrid">
+      <div><span>السعر</span><b>${fmt(p.price)} ج</b></div>
+      <div><span>المخزون</span><b class="${sqC(q, p.alertAt)}" style="padding:0 .25rem;border-radius:6px">${fmt(q)} قطعة</b></div>
+    </div>
+    <div class="sline2"><span>الكود</span><b dir="ltr">${esc(codeOf(p))}</b></div>
+    <div class="sline2"><span>الملصق</span><b dir="ltr">${lbl?esc(lbl):'من غير ملصق'}</b></div>
+    <div class="sline2"><span>المقاسات</span><b>${sizes?esc(sizes):'مش مسجل'}</b></div>
+    <div class="sline2"><span>الألوان</span><b>${colors?esc(colors):'مش مسجل'}</b></div>
+    <div class="sacts">
+      <button class="btn btn-gold" data-k="${esc(p.id)}" onclick="scanAddFromCard(this.dataset.k)">➕ أضف للبيع</button>
+      <button class="btn btn-out" style="flex:0 0 auto" onclick="closeScanCard()">قفل</button>
+    </div>
+  </div>`;
+  box.classList.add('on');
+}
+function closeScanCard(){ const b=el('scan-card'); if(b){ b.classList.remove('on'); b.innerHTML='' } }
+function scanAddFromCard(id){
+  const p=allP().find(x=>String(x.id)===String(id)); if(!p) return;
+  closeScanCard();
+  scanMode='sale'; syncScanMode();
+  if(needsPick(p)){ showPickCard(p); scanMsg('اختار '+pickAsk(p)+' وبعدها أضف للبيع'); return }
+  addScanLine(p);
+  scanMsg('✅ '+p.name+' — في السلة');
+  if(navigator.vibrate) navigator.vibrate(25);
+}
+/* ── اختيار المقاس واللون وقت البيع ──
+   الصنف اللي مالوش مقاسات ولا ألوان بيدخل السلة بضغطة واحدة زي الأول. */
+let scanPick={};   // آخر اختيار لكل صنف، عشان القطعة اللي بعدها تبقى أسرع
+function needsPick(p){ return sizesOf(p).length>0 || colorsOf(p).length>0 }
+function pickAsk(p){
+  const a=sizesOf(p).length?'المقاس':'', b=colorsOf(p).length?'اللون':'';
+  return [a,b].filter(Boolean).join(' و');
+}
+function showPickCard(p){
+  const box=el('scan-card'); if(!box) return;
+  const sizes=sizesOf(p), colors=colorsOf(p);
+  const last=scanPick[String(p.id)]||{};
+  const cur={size:normSize(last.size)||'', color:last.color||''};
+  box.innerHTML=`<div class="scard">
+    <div class="sch"><b>📦 ${esc(p.name)}</b><button onclick="closeScanCard()" aria-label="قفل">✕</button></div>
+    ${sizes.length?`<div class="fg"><label class="fl">📏 المقاس</label><div class="pickrow" id="pick-size">${sizes.map(z=>`<button class="pick" data-v="${esc(z)}" onclick="pickOne('size',this.dataset.v)">${esc(z)}</button>`).join('')}</div></div>`:''}
+    ${colors.length?`<div class="fg"><label class="fl">🎨 اللون</label><div class="pickrow" id="pick-color">${colors.map(c=>`<button class="pick" data-v="${esc(c)}" onclick="pickOne('color',this.dataset.v)">${esc(c)}</button>`).join('')}</div></div>`:''}
+    <div class="sacts">
+      <button class="btn btn-gold" id="pick-add" data-k="${esc(p.id)}" onclick="pickAdd(this.dataset.k)">➕ أضف للبيع</button>
+      <button class="btn btn-out" style="flex:0 0 auto" onclick="closeScanCard()">قفل</button>
+    </div>
+  </div>`;
+  box.classList.add('on');
+  box.__pick={size:cur.size, color:cur.color, needSize:sizes.length>0, needColor:colors.length>0};
+  if(cur.size) box.querySelectorAll('#pick-size .pick').forEach(b=>b.classList.toggle('sel', b.dataset.v===cur.size));
+  if(cur.color) box.querySelectorAll('#pick-color .pick').forEach(b=>b.classList.toggle('sel', b.dataset.v===cur.color));
+  pickRefresh();
+}
+function pickOne(kind, v){
+  const box=el('scan-card'); if(!box || !box.__pick) return;
+  box.__pick[kind]=v;
+  const row=el('pick-'+kind);
+  if(row) row.querySelectorAll('.pick').forEach(b=>b.classList.toggle('sel', b.dataset.v===v));
+  pickRefresh();
+}
+function pickRefresh(){
+  const box=el('scan-card'), b=el('pick-add'); if(!box||!box.__pick||!b) return;
+  const st=box.__pick;
+  const ok=(!st.needSize || st.size) && (!st.needColor || st.color);
+  b.disabled=!ok;
+  b.textContent = ok ? '➕ أضف للبيع' : 'اختار '+[st.needSize?'المقاس':'', st.needColor?'اللون':''].filter(Boolean).join(' و');
+}
+function pickAdd(id){
+  const box=el('scan-card'), st=box&&box.__pick; if(!st) return;
+  const p=allP().find(x=>String(x.id)===String(id)); if(!p) return;
+  if(st.needSize && !st.size){ toast('اختار المقاس الأول','r'); return }
+  if(st.needColor && !st.color){ toast('اختار اللون الأول','r'); return }
+  scanPick[String(p.id)]={size:st.size, color:st.color};
+  closeScanCard();
+  addScanLine(p, st.size, st.color);
+  scanMsg('✅ '+p.name+(pickNote({size:st.size,color:st.color})?' — '+pickNote({size:st.size,color:st.color}):'')+' — في السلة');
+  if(navigator.vibrate) navigator.vibrate(25);
+}
+function setScanMode(m){
+  if(m!=='sale' && m!=='lookup') return;
+  scanMode=m;
+  closeScanCard();
+  syncScanMode();
+  scanMsg(scanInitialMsg());
+}
+function syncScanMode(){
+  const box=el('scan-mode'); if(!box) return;
+  const show=(scanMode==='sale' || scanMode==='lookup');
+  box.classList.toggle('on', show);
+  box.querySelectorAll('.smt-btn').forEach(b=>b.classList.toggle('sel', b.dataset.m===scanMode));
 }
 function scanCommitBar(){
   const bar=el('scan-commit'), b=el('scan-done'), pick=el('scan-pay');
@@ -2269,27 +2466,36 @@ function printLabels(){
   if(IS_IOS && IS_STANDALONE){ shareLabelsPdf(); return }
   printLabelsWindow();
 }
-function printLabelsWindow(){
-  if(typeof qrcode!=='function'){ toast('مولّد الأكواد مش محمّل','r'); return }
-  const prods=allP();
+/* ملصق واحد للصنف. الكود في الـQR رابط صفحة القطعة، فكاميرا الزبون وموبايل الموظف
+   بيفتحوا نفس الصفحة. اللي مكتوب تحت الملصق لسه كود ONO نفسه. */
+const PUB_BASE = 'https://ehabes90-create.github.io/Inothaa/p.html?c=';
+const pubUrl = (p) => PUB_BASE + encodeURIComponent(labelIdOf(p));
+function labelSheetHTML(prods){
   const cells=prods.map(p=>{
-    const q=qrcode(0,'M'); q.addData(codeOf(p)); q.make();
-    return `<div class="lbl">${q.createSvgTag({cellSize:4,margin:0})}<div class="nm">${esc(p.name)}</div><div class="pr">${fmt(p.price)} ج</div><div class="cd">${esc(codeOf(p))}</div></div>`;
+    const q=qrcode(0,'M'); q.addData(pubUrl(p)); q.make();
+    const sizes=sizesOf(p).join(' · ');
+    return `<div class="lbl">${q.createSvgTag({cellSize:4,margin:0})}<div class="nm">${esc(p.name)}</div>${sizes?`<div class="sz">${esc(sizes)}</div>`:''}<div class="pr">${fmt(p.price)} ج</div><div class="cd">${esc(labelIdOf(p))}</div></div>`;
   }).join('');
-  const w=window.open('','_blank');
-  w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>ملصقات أنوثه</title>
+  return `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>ملصقات أنوثه</title>
 <style>
 @page{size:A4;margin:8mm}
 body{font-family:'Cairo',sans-serif;margin:0;color:#111}
 h1{font-size:12pt;margin:0 0 4mm}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}
 .lbl{border:1px dashed #bbb;border-radius:3mm;padding:2mm;text-align:center;break-inside:avoid}
-.lbl svg{width:100%;height:auto}
-.nm{font-size:8pt;font-weight:700;margin-top:1mm}
+.lbl svg{width:100%;height:auto;display:block}
+.nm{font-size:8pt;font-weight:700;margin-top:1mm;line-height:1.25}
+.sz{font-size:7pt;color:#555;line-height:1.25}
 .pr{font-size:8pt;color:#0E5F4A;font-weight:700}
-.cd{font-size:7pt;letter-spacing:1px;color:#555;font-family:monospace}
+.cd{font-size:7pt;letter-spacing:1px;color:#555;font-family:monospace;direction:ltr}
 </style></head><body><h1>أنوثه — ملصقات الأكواد (${prods.length} صنف)</h1><div class="grid">${cells}</div>
-<script>window.onload=function(){setTimeout(function(){window.print()},500)}<\/script></body></html>`);
+<script>window.onload=function(){setTimeout(function(){window.print()},500)}<\/script></body></html>`;
+}
+function printLabelsWindow(){
+  if(typeof qrcode!=='function'){ toast('مولّد الأكواد مش محمّل','r'); return }
+  const w=window.open('','_blank');
+  if(!w){ toast('المتصفح منع النافذة — افتح الموقع في تاب عادي وجرّب','r'); return }
+  w.document.write(labelSheetHTML(allP()));
   w.document.close();
 }
 
