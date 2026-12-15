@@ -677,7 +677,7 @@ function submitOrder(){
   items.forEach(function(p){ const b=branchOfOrder([p])||'ladies'; (groups[b]=groups[b]||[]).push(p) });
   const now=Date.now();
   const ords=Object.keys(groups).map(function(nd,i){
-    const gi=groups[nd];
+    const gi=groups[nd].map(function(p){ var it={id:p.id,pid:p.id,name:p.name,price:p.price,qty:p.qty,emoji:p.emoji,branch:nd}; if(p.size) it.size=p.size; if(p.color) it.color=p.color; return it });
     return {id:now+i,name,phone,address:addr,note,pay,items:gi,
             total:gi.reduce((a,p)=>a+p.price*p.qty,0),status:'pending',
             dateStr:new Date().toLocaleDateString('ar-EG'),ts:now,section:nd};
