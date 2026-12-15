@@ -16,7 +16,7 @@ const os = require('os');
 const path = require('path');
 
 const PROJECT = 'demo-onosa';
-const RETURN_OK_FOR_EMPLOYEE = (process.env.EXPECT || 'v7') === 'v8';
+const RETURN_OK_FOR_EMPLOYEE = process.env.EXPECT === 'v8' || process.env.EXPECT === 'v9';
 const DB_PORT = process.env.EMU_PORT || '9000';
 const AUTH_PORT = process.env.EMU_AUTH_PORT || '9099';
 const FIREBASE = process.env.FIREBASE_BIN || 'npx';
@@ -167,6 +167,18 @@ async function runMatrix() {
     await kase(`employee: one atomic return (stock+stocklog+txns)`, 'employee', empRet, () => req('PATCH', '', { [`${br}/stock/p1`]: 5, [`${br}/stocklog/lz${Date.now()}`]: { prodId: 'p1', qty: -1, reason: 'مرتجع بضاعة' }, [`${br}/txns/tz${Date.now()}`]: retTxn }, EMP));
   }
   await kase('write settings (save shop info)', 'owner', 'allow', () => req('PUT', 'settings', { name: 'أنوثه', addr: 'ملوي', phone: '01000000000', wa: '0100' }, OWNER));
+
+  // the public piece page: only the public mirror is readable without a login
+  if (process.env.EXPECT === 'v9') {
+    await req('PUT', 'public/C001-L', { n: 'قطعة', p: 850, sz: 'L', s: 'M, L', c: 'أسود', ok: true }, adminTok);
+    await kase('customer (signed out) reads public/<piece>', 'signed-out', 'allow', () => req('GET', 'public/C001-L', undefined, NOBODY));
+    for (const node of ['custom', 'stock', 'sales', 'orders', 'txns', 'creds', 'obligs', 'stocklog', 'roles', 'settings']) {
+      await kase(`customer (signed out) reads ${node}`, 'signed-out', 'deny', () => req('GET', node, undefined, NOBODY));
+    }
+    await kase('customer (signed out) writes public/<piece>', 'signed-out', 'deny', () => req('PUT', `public/X-${Date.now()}`, { n: 'x', p: 1 }, NOBODY));
+    await kase('employee writes public/<piece>', 'employee', 'allow', () => req('PUT', `public/E1-${Date.now()}`, { n: 'x', p: 1 }, EMP));
+    await kase('owner writes public/<piece>', 'owner', 'allow', () => req('PUT', `public/O1-${Date.now()}`, { n: 'x', p: 1 }, OWNER));
+  }
   await kase('read roles/<own uid>', 'employee', 'allow', () => req('GET', 'roles/' + uidOf(EMP), undefined, EMP));
   await kase('read roles/<owner uid> (someone else)', 'employee', 'deny', () => req('GET', 'roles/' + uidOf(OWNER), undefined, EMP));
   await kase('write roles (staff screen)', 'owner', 'allow', () => req('PUT', 'roles/uid-x', { role: 'employee', name: 'x' }, OWNER));
