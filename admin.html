@@ -343,7 +343,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v35</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v36</div>
   </div>
 </div>
 
@@ -948,7 +948,7 @@ const metaOf = () => (DATA.custom||[]).find(p => p && p._key === META_KEY) || {}
 const labelCodes = () => metaOf().labelCodes || {};
 const prodEdits = () => metaOf().edits || {};
 const prodHidden = () => metaOf().hidden || {};
-const isMeta = p => p && p._key === META_KEY;
+const isMeta = p => p && (p._key === META_KEY || p.name === META_KEY);
 const allP = () => [...DEF_PRODS(), ...(DATA.custom||[])]
   .filter(p => p && !isMeta(p) && !prodHidden()[p.id])
   .map(p => prodEdits()[p.id] ? Object.assign({}, p, prodEdits()[p.id]) : p);
@@ -1765,7 +1765,7 @@ async function saveProdEdit(id){
   try{
     if(p._key) await db.ref(`${CUR}/custom/${p._key}`).update({name,price,cat,code:code||p.code});
     else {
-      await db.ref(`${CUR}/custom/${META_KEY}/edits/${id}`).set({name,price,cat,code:code||p.code});
+      await db.ref(`${CUR}/custom/${META_KEY}`).update({name:META_KEY, ['edits/'+id]:{name,price,cat,code:code||p.code}});
       optimisticMeta('edits', id, {name,price,cat,code:code||p.code});
     }
     closeProdEdit();
@@ -1779,7 +1779,7 @@ async function delProd(id){
   try{
     if(p._key) await db.ref(`${CUR}/custom/${p._key}`).remove();
     else {
-      await db.ref(`${CUR}/custom/${META_KEY}/hidden/${id}`).set(true);
+      await db.ref(`${CUR}/custom/${META_KEY}`).update({name:META_KEY, ['hidden/'+id]:true});
       optimisticMeta('hidden', id, true);
     }
     closeProdEdit();
@@ -1845,7 +1845,7 @@ async function createAndBind(){
   try{
     await rpush('custom', prod);
     await rset(`stock/${prod.id}`, qty);
-    await db.ref(`${CUR}/custom/${META_KEY}/labelCodes/${code}`).set({prodId:prod.id, name, ts:ts(), by:(ROLE&&ROLE.name)||''});
+    await db.ref(`${CUR}/custom/${META_KEY}`).update({name:META_KEY, ['labelCodes/'+code]:{prodId:prod.id, name, ts:ts(), by:(ROLE&&ROLE.name)||''}});
     optimisticMeta('labelCodes', code, {prodId:prod.id, name});
     DATA.custom = [...(DATA.custom||[]), prod];   // يظهر فوراً قبل ما المستمع يرجع
     closeBind();
@@ -1867,7 +1867,7 @@ async function doBind(prodId){
   if(dup){ toast('الكود ده متسجل بالفعل على «'+dup.name+'»','r'); return }
   try{
     if(p._key) await db.ref(`${CUR}/custom/${p._key}`).update({code});
-    await db.ref(`${CUR}/custom/${META_KEY}/labelCodes/${code}`).set({prodId:p.id, name:p.name, ts:ts(), by:(ROLE&&ROLE.name)||''});
+    await db.ref(`${CUR}/custom/${META_KEY}`).update({name:META_KEY, ['labelCodes/'+code]:{prodId:p.id, name:p.name, ts:ts(), by:(ROLE&&ROLE.name)||''}});
     optimisticMeta('labelCodes', code, {prodId:p.id, name:p.name});
     closeBind();
     toast('✅ «'+p.name+'» بقى كوده '+code,'g');
