@@ -640,6 +640,27 @@ function selPay(t){
   el('o-pay').value=t;
   ['cash','online'].forEach(x=>{const b=el('pay-'+x); if(b) b.className='pay-opt'+(x===t?' sel':'')});
 }
+/* أي بند بيروح لفرعه الصح: قسم الصنف لو موجود، وبعده الكتالوج اللي الصنف جاي منه،
+   وبعدين مدى الأرقام (١-٩٩ نسائي، ١٠٠+ عبايات). ممنوع أي حاجة تنزل «عبايات» بالغلط. */
+function branchOfOrder(items){
+  const norm = v => { const t=String(v||'').toLowerCase(); return (t==='ladies'||t==='abaya')?t:'' };
+  const byId = id => {
+    if(PRODUCTS.ladies.some(x=>String(x.id)===String(id))) return 'ladies';
+    if(PRODUCTS.abaya.some(x=>String(x.id)===String(id))) return 'abaya';
+    return '';
+  };
+  for(const p of (items||[])){
+    const s1 = norm(p && (p.section || p.branch || p.node));
+    if(s1) return s1;
+    const s2 = byId(p && p.id);
+    if(s2) return s2;
+    const id = p && p.id;
+    const num = (typeof id==='number') ? id : (/^\d+$/.test(String(id==null?'':id)) ? parseInt(String(id),10) : NaN);
+    if(!isNaN(num)) return num<100 ? 'ladies' : 'abaya';
+  }
+  return norm(typeof SEC!=='undefined' ? SEC : '') || 'ladies';
+}
+
 function submitOrder(){
   const name=(el('o-name').value||'').trim();
   const phone=(el('o-phone').value||'').trim();
@@ -651,7 +672,7 @@ function submitOrder(){
   const total=items.reduce((a,p)=>a+p.price*p.qty,0);
   const pay=el('o-pay').value||'cash';
   const note=(el('o-note').value||'').trim();
-  const node=items.some(p=>p.id<100)?'ladies':'abaya';
+  const node=branchOfOrder(items);
   const ord={id:Date.now(),name,phone,address:addr,note,pay,items,total,status:'pending',
              dateStr:new Date().toLocaleDateString('ar-EG'),ts:Date.now(),section:node};
   /* واتساب يتفتح فوراً جوه نفس الضغطة — من غير await، عشان مايتقفلش كـpopup على الآيفون */
@@ -684,9 +705,9 @@ function renderOrders(){
     + (!orders.length
       ? `<div class="empty"><div class="eico">📦</div><h3>لا توجد طلبات بعد</h3><p>ابدئي التسوق الآن!</p><button onclick="sGoPage('sg-home')" style="margin-top:1rem;padding:.7rem 1.5rem;border-radius:30px;background:linear-gradient(135deg,var(--rose),var(--rose2));color:#fff;font-weight:700;font-size:.82rem">تسوقي الآن ←</button></div>`
       : orders.map(o=>`<div class="ord-card">
-          <div class="or-hdr"><div class="or-id">#${escS(String(o.id||'').slice(-4))}</div><div class="spill">${slbl[o.status]||escS(o.status)}</div></div>
-          <div class="or-meta">📅 ${escS(o.dateStr)} | 👤 ${escS(o.name)} | 📞 <span class="num">${escS(o.phone)}</span><br>📍 ${escS(o.address||'—')}${o.note?' | 📝 '+escS(o.note):''}</div>
-          <div class="or-items">${(o.items||[]).map(i=>`${i.emoji||''} ${escS(i.name)} × ${escS(i.qty)}`).join(' · ')}</div>
+          <div class="or-hdr"><div class="or-id">#${String(o.id||'').slice(-4)}</div><div class="spill">${slbl[o.status]||o.status}</div></div>
+          <div class="or-meta">📅 ${o.dateStr} | 👤 ${o.name} | 📞 <span class="num">${o.phone}</span><br>📍 ${o.address||'—'}${o.note?' | 📝 '+o.note:''}</div>
+          <div class="or-items">${(o.items||[]).map(i=>`${i.emoji||''} ${i.name} × ${i.qty}`).join(' · ')}</div>
           <div class="or-tot">💰 ${fmt(o.total)} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 إلكتروني'}</div>
         </div>`).join(''));
 }
@@ -733,27 +754,13 @@ async function initFirebase(){
   try{
     const {initializeApp}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
     const {getDatabase,ref,push}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
-    const app=initializeApp(firebaseConfig,'shop');
-    /* App Check: توكن بيتبعت مع كل طلب. بنجيب أول توكن بدري، وأول كتابة بتستناه. */
-    try{
-      const acm=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js');
-      const ac=acm.initializeAppCheck(app,{provider:new acm.ReCaptchaEnterpriseProvider('6Lf1mUcuAAAAAHKWvMf-Q6edmsRFupk_51re8D3L'),isTokenAutoRefreshEnabled:true});
-      window.APPCHECK={ getToken:f=>acm.getToken(ac,!!f) };
-      window.APPCHECK_READY=acm.getToken(ac,false).catch(()=>null);
-    }catch(e){ console.warn('AppCheck',e&&e.code); window.APPCHECK_READY=Promise.resolve(null); }
-    const db=getDatabase(app);
+    const db=getDatabase(initializeApp(firebaseConfig,'shop'));
     fbPush=(path,val)=>push(ref(db,path),val);
     fbReady=true;
   }catch(e){ console.warn('Firebase offline',e); }
 }
-/* كتابة واحدة: بتستنى توكن App Check، ولو الطلب اترفض بتجيب توكن جديد وتحاول مرة واحدة */
-function fbWrite(path,val){
-  const attempt=()=>fbPush(path,val);
-  const refresh=()=>{ try{ return window.APPCHECK ? window.APPCHECK.getToken(true).catch(()=>null) : Promise.resolve(null) }catch(e){ return Promise.resolve(null) } };
-  return (window.APPCHECK_READY||Promise.resolve(null)).then(attempt,attempt).catch(()=>refresh().then(attempt));
-}
 function pushOrder(node,ord){
-  const send=()=>{ if(fbPush){ fbWrite(`${node}/orders`,ord).catch(()=>queueOrder(node,ord)); } else { queueOrder(node,ord); } };
+  const send=()=>{ if(fbPush){ fbPush(`${node}/orders`,ord).catch(()=>queueOrder(node,ord)); } else { queueOrder(node,ord); } };
   if(fbReady) send(); else initFirebase().then(send).catch(()=>queueOrder(node,ord));
 }
 /* لو النت قطع، الطلب بيتحفظ وبيتبعت أول ما يرجع */
@@ -761,7 +768,7 @@ function queueOrder(node,ord){ const q=readJSON('sh_queue',[]); q.push({node,ord
 function flushQueue(){
   const q=readJSON('sh_queue',[]); if(!q.length||!fbPush) return;
   writeJSON('sh_queue',[]);
-  q.forEach(x=>fbWrite(`${x.node}/orders`,x.ord).catch(()=>queueOrder(x.node,x.ord)));
+  q.forEach(x=>fbPush(`${x.node}/orders`,x.ord).catch(()=>queueOrder(x.node,x.ord)));
 }
 
 /* ── تشغيل ── */
