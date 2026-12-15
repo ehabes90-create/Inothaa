@@ -63,6 +63,12 @@ nav.scrolled{background:rgba(250,246,239,.93);backdrop-filter:blur(18px);border-
 .hero-logo{width:min(310px,66vw);margin:0 auto}.hero-logo img{width:100%;height:auto;display:block}
 .hero-tag{font-size:1.05rem;color:var(--t2);margin-top:.4rem;letter-spacing:.06em}
 .hero-latin{font-size:.7rem;letter-spacing:.34em;color:var(--champ);opacity:.75;margin-top:.6rem;font-weight:600}
+.spav{font-size:.68rem;font-weight:800;color:#0E5F4A;background:rgba(14,95,74,.1);border-radius:20px;padding:.1rem .45rem;margin-inline-start:.25rem}
+.spav-out{color:#B3261E;background:rgba(179,38,30,.1)}
+.spchips{display:flex;flex-wrap:wrap;gap:.28rem;margin:.35rem 0 .1rem;align-items:center}
+.spclbl{font-size:.68rem;color:var(--t3);font-weight:700}
+.spchip{font-family:inherit;font-size:.7rem;font-weight:700;padding:.22rem .5rem;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--t2)}
+.spchip.on{background:#0E5F4A;border-color:#0E5F4A;color:#fff}
 .hero-addr{display:inline-flex;align-items:center;gap:.4rem;margin-top:1.5rem;padding:.55rem 1.05rem;border:1px solid rgba(14,95,74,.22);border-radius:30px;font-size:.8rem;color:var(--champ);background:rgba(14,95,74,.055);font-weight:600}
 .hero-btns{display:grid;gap:.65rem;margin-top:1.8rem}
 .hbtn{display:flex;align-items:center;gap:.8rem;padding:.95rem 1rem;border-radius:var(--r);text-align:right;font-weight:700;font-size:.92rem;border:1px solid rgba(14,95,74,.10)}
@@ -488,7 +494,7 @@ const fmt = n => Math.round(n||0).toLocaleString('ar-EG');
 const pr = n => '≈ ' + fmt(n);
 const isL = () => SEC==='ladies';
 const ALL = () => PRODUCTS.ladies.concat(PRODUCTS.abaya);
-const findP = id => ALL().find(p=>p.id===Number(id));
+const findP = id => ALL().find(p=>String(p.id)===String(id));
 
 /* ── تخزين: سلة واحدة للقسمين (كانت سلة منفصلة لكل قسم) ── */
 const readJSON=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch(e){return f}};
@@ -516,6 +522,7 @@ function openShop(sec){
   if(el('sinp')) el('sinp').value='';
   renderHome(); updateBadge(); renderBranch();
   sGoPage('sg-home'); window.scrollTo(0,0);
+  loadCatalogue();
 }
 function backToSite(){el('shop-wrap').style.display='none';el('site-wrap').style.display='block';window.scrollTo(0,0)}
 const SNM={'sg-home':'snb-home','sg-cart':'snb-cart','sg-orders':'snb-orders','sg-branch':'snb-branch'};
@@ -532,28 +539,39 @@ function doSearch(v){srch=v;renderHome()}
 
 /* ── الشاشة الرئيسية ── */
 function renderHome(){
-  const L=isL(), prods=PRODUCTS[SEC], cart=getCart(), wish=getWish();
-  el('shero-wrap').innerHTML = `<div class="shero ${L?'shero-l':'shero-a'}"><h1>${L?'أحدث كوليكشن السيدات 👗':'كوليكشن العبايات الملكي 🖤'}</h1><p>${L?'فساتين، بلوزات، بناطيل — تشكيلة جديدة':'عبايات فاخرة بتصاميم حصرية وأقمشة راقية'}</p></div>`;
-  el('scats').innerHTML = CATS[SEC].map(c=>`<button class="scat ${CAT===c.n?(L?'onl':'ona'):''}" onclick="CAT='${c.n}';renderHome()">${c.i} ${c.n}</button>`).join('');
-  let list = CAT==='الكل'?prods:prods.filter(p=>p.cat===CAT);
-  if(srch.trim()) list = prods.filter(p=>p.name.includes(srch)||p.cat.includes(srch)||p.desc.includes(srch));
+  const L=isL(), prods=PRODUCTS[SEC]||[], cart=getCart(), wish=getWish();
+  el('shero-wrap').innerHTML = `<div class="shero ${L?'shero-l':'shero-a'}"><h1>${L?'أحدث كوليكشن السيدات 👗':'كوليكشن العباية الملكي 🖤'}</h1><p>${L?'فساتين، بلوزات، بناطيل — تشكيلة جديدة':'عبايات فاخرة بتصاميم حصرية وأقمشة راقية'}</p></div>`;
+  el('scats').innerHTML = CATALOG_DB ? '' : CATS[SEC].map(c=>`<button class="scat ${CAT===c.n?(L?'onl':'ona'):''}" onclick="CAT='${c.n}';renderHome()">${c.i} ${c.n}</button>`).join('');
+  if(!prods.length){
+    el('spgrid').innerHTML = `<div class="empty" style="grid-column:span 2"><div class="eico">🛍️</div><h3>${CATALOG_MSG||'المتجر بيتحدّث دلوقتي'}</h3><p>جرّبي تحديث الصفحة بعد شوية</p></div>`;
+    return;
+  }
+  let list = (CATALOG_DB || CAT==='الكل') ? prods : prods.filter(p=>p.cat===CAT);
+  if(srch.trim()) list = prods.filter(p=>String(p.name).indexOf(srch)>-1);
   if(!list.length){
     el('spgrid').innerHTML = `<div class="empty" style="grid-column:span 2"><div class="eico">🔍</div><h3>لا توجد نتائج</h3><p>جرّبي كلمة تانية</p></div>`;
     return;
   }
   el('spgrid').innerHTML = list.map(p=>{
-    const q=cart[p.id]||0, inWish=wish.includes(p.id);
+    const pk=PICK[p.id]||{size:'',color:''};
+    const inWish=wish.map(String).includes(String(p.id));
+    const sizes=p.sizes||[], colors=p.colors||[];
+    const inCart=Object.keys(cart).filter(k=>String(k).split('|')[0]===String(p.id)).reduce((a,k)=>a+cart[k],0);
+    const avail=availLabel(p.q);
+    const out=Number(p.q)<=0 || p.ok===false;
     return `<div class="spcard">
-      <div class="spimg">${p.emoji}
+      <div class="spimg">${p.emoji||'👗'}
         ${p.badge?`<div class="spbadge ${p.badge==='hot'?'hot':''}">${p.badge==='new'?'جديد':'🔥'}</div>`:''}
-        <button class="spwish" onclick="toggleWish(${p.id},this)" aria-label="المفضلة">${inWish?'❤️':'🤍'}</button>
+        <button class="spwish" onclick="toggleWish('${p.id}',this)" aria-label="المفضلة">${inWish?'❤️':'🤍'}</button>
       </div>
       <div class="spinfo">
-        <div class="spcat">${p.cat}</div>
+        ${p.cat?`<div class="spcat">${p.cat}</div>`:''}
         <div class="spname">${p.name}</div>
-        <div class="spdesc">${p.desc}</div>
-        <div class="spprice">${pr(p.price)} ج</div>
-        <button class="spadd ${q?'spadd-done':''}" onclick="addCart(${p.id},this)">${q?'✅ في السلة ('+q+')':'🛍️ أضف للسلة'}</button>
+        ${p.desc?`<div class="spdesc">${p.desc}</div>`:''}
+        <div class="spprice">${pr(p.price)} ج <span class="spav ${out?'spav-out':''}">${avail}</span></div>
+        ${sizes.length?`<div class="spchips"><span class="spclbl">المقاس:</span>${sizes.map(x=>`<button class="spchip ${pk.size===x?'on':''}" onclick="setPick('${p.id}','size','${x}')">${x}</button>`).join('')}</div>`:''}
+        ${colors.length?`<div class="spchips"><span class="spclbl">اللون:</span>${colors.map(x=>`<button class="spchip ${pk.color===x?'on':''}" onclick="setPick('${p.id}','color','${x}')">${x}</button>`).join('')}</div>`:''}
+        <button class="spadd ${inCart?'spadd-done':''}" onclick="addCart('${p.id}',this)" ${out?'disabled style="opacity:.5"':''}>${out?'نفذ':(inCart?'✅ في السلة ('+inCart+')':'🛍️ أضف للسلة')}</button>
       </div></div>`;
   }).join('');
 }
@@ -563,11 +581,18 @@ function toggleWish(id,btn){
   else{w.push(id);btn.textContent='❤️';toast('❤️ أُضيفت للمفضلة')}
   setWish(w);
 }
+function cartKey(id,size,color){ return String(id)+'|'+(size||'')+'|'+(color||'') }
+function setPick(id,k,v){ PICK[id]=Object.assign({size:'',color:''},PICK[id]||{}); PICK[id][k]=v; renderHome() }
 function addCart(id,btn){
   const p=findP(id); if(!p) return;
-  const c=getCart(); c[id]=(c[id]||0)+1; setCart(c);
-  if(btn){btn.className='spadd spadd-done';btn.textContent='✅ في السلة ('+c[id]+')'}
-  updateBadge(); toast(`🛍️ "${p.name}" أُضيفت للسلة`);
+  if(Number(p.q)<=0 || p.ok===false){ toast('القطعة دي نفذت دلوقتي','r'); return }
+  const pk=PICK[id]||{size:'',color:''};
+  if((p.sizes||[]).length && !pk.size){ toast('اختاري المقاس الأول','r'); return }
+  if((p.colors||[]).length && !pk.color){ toast('اختاري اللون الأول','r'); return }
+  const k=cartKey(id,pk.size,pk.color);
+  const c=getCart(); c[k]=(c[k]||0)+1; setCart(c);
+  if(btn){btn.className='spadd spadd-done';btn.textContent='✅ في السلة ('+c[k]+')'}
+  updateBadge(); toast('🛍️ "'+p.name+'"'+(pk.size?' — '+pk.size:'')+(pk.color?' · '+pk.color:'')+' أُضيفت للسلة');
 }
 function updateBadge(){
   const c=getCart(), tot=Object.values(c).reduce((a,b)=>a+b,0), b=el('cbadge');
@@ -578,7 +603,12 @@ function updateBadge(){
 /* ── السلة ── */
 function cartItems(){
   const c=getCart();
-  return Object.keys(c).map(id=>({...findP(id), qty:c[id]})).filter(p=>p.name);
+  return Object.keys(c).map(function(k){
+    const parts=String(k).split('|');
+    const base=findP(parts[0]);
+    if(!base) return null;
+    return Object.assign({}, base, {qty:c[k], size:parts[1]||'', color:parts[2]||'', _k:k});
+  }).filter(function(p){ return p && p.name });
 }
 function renderCart(){
   const items=cartItems();
@@ -592,10 +622,10 @@ function renderCart(){
         <div class="ci-em">${p.emoji}</div>
         <div class="ci-inf">
           <div class="ci-name">${p.name}</div>
-          <div class="ci-price">${fmt(p.price)} ج / قطعة</div>
+          <div class="ci-price">${fmt(p.price)} ج / قطعة${p.size?' · '+p.size:''}${p.color?' · '+p.color:''}</div>
           <div class="ci-ctrl">
-            <div class="cqwrap"><button class="cqr" onclick="chgQty(${p.id},-1)">−</button><span class="cqv">${p.qty}</span><button class="cqa" onclick="chgQty(${p.id},1)">+</button></div>
-            <button class="ci-del" onclick="rmCart(${p.id})">🗑️ حذف</button>
+            <div class="cqwrap"><button class="cqr" onclick="chgQty('${p._k}',-1)">−</button><span class="cqv">${p.qty}</span><button class="cqa" onclick="chgQty('${p._k}',1)">+</button></div>
+            <button class="ci-del" onclick="rmCart('${p._k}')">🗑️ حذف</button>
           </div>
         </div>
         <div class="ci-tot">${pr(p.price*p.qty)} ج</div>
@@ -608,8 +638,8 @@ function renderCart(){
         <button class="co-btn" onclick="goCheckout()">إتمام الطلب ←</button>
       </div>`;
 }
-function chgQty(id,d){const c=getCart();c[id]=(c[id]||0)+d;if(c[id]<=0)delete c[id];setCart(c);updateBadge();renderCart()}
-function rmCart(id){const c=getCart();delete c[id];setCart(c);updateBadge();renderCart();toast('تمت الإزالة')}
+function chgQty(k,d){const c=getCart();c[k]=(c[k]||0)+d;if(c[k]<=0)delete c[k];setCart(c);updateBadge();renderCart()}
+function rmCart(k){const c=getCart();delete c[k];setCart(c);updateBadge();renderCart();toast('تمت الإزالة')}
 
 /* ── إتمام الطلب ── */
 function goCheckout(){
@@ -756,12 +786,12 @@ function applyConfig(){
 
 /* ── Firebase: نفس قاعدة بيانات لوحة الإدارة ── */
 const firebaseConfig={apiKey:"AIzaSyAb5F56079387_iS5WtnMsJ97NcdkfCqfo",authDomain:"inotha-cc79c.firebaseapp.com",databaseURL:"https://inotha-cc79c-default-rtdb.firebaseio.com",projectId:"inotha-cc79c",storageBucket:"inotha-cc79c.firebasestorage.app",messagingSenderId:"678432411006",appId:"1:678432411006:web:ac0104ed0ed02778bcf72f"};
-let fbReady=false, fbPush=null;
+let fbReady=false, fbPush=null, fbGet=null;
 async function initFirebase(){
   if(fbReady||fbPush) return;
   try{
     const {initializeApp}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-    const {getDatabase,ref,push}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
+    const {getDatabase,ref,push,get}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
     const app=initializeApp(firebaseConfig,'shop');
     // قاعدة البيانات عليها App Check مفعّل، فمن غير التوكن الطلب بيترفض ويفضل في الطابور
     try{
@@ -770,8 +800,48 @@ async function initFirebase(){
     }catch(e){ console.warn('AppCheck',e); }
     const db=getDatabase(app);
     fbPush=(path,val)=>push(ref(db,path),val);
+    fbGet=(path)=>get(ref(db,path)).then(function(sn){ return sn.val() });
     fbReady=true;
   }catch(e){ console.warn('Firebase offline',e); }
+}
+/* ── الكتالوج من قاعدة البيانات: public/p_<id> — الاسم والسعر والمقاسات والألوان والإتاحة ── */
+let CATALOG_DB=false, CATALOG_MSG='', PICK={};
+function splitCsv(v){ return String(v||'').split(',').map(function(x){ return x.trim() }).filter(Boolean) }
+async function loadCatalogue(){
+  try{
+    if(!fbGet) await initFirebase();
+    if(!fbGet){ CATALOG_MSG='المتجر مش قادر يوصل للكتالوج — جرّبي تحديث الصفحة'; renderHome(); return }
+    const all=await fbGet('public');
+    const ladies=[], abaya=[];
+    Object.keys(all||{}).forEach(function(k){
+      const e=all[k];
+      if(!e || e.kind!=='prod' || !e.n) return;
+      const item={ id:String(e.pid||k), name:String(e.n), price:Number(e.p)||0,
+        sizes:splitCsv(e.s), colors:splitCsv(e.c), ok:e.ok!==false, q:Number(e.q)||0,
+        cat:'', desc:'', emoji:'👗', badge:'', branch:(String(e.b)==='abaya'?'abaya':'ladies') };
+      (item.branch==='abaya'?abaya:ladies).push(item);
+    });
+    if(!ladies.length && !abaya.length){
+      CATALOG_DB=false;
+      PRODUCTS.ladies=[]; PRODUCTS.abaya=[];
+      CATALOG_MSG='المتجر بيتحدّث دلوقتي — جرّبي تاني بعد شوية';
+    } else {
+      PRODUCTS.ladies=ladies; PRODUCTS.abaya=abaya; CATALOG_DB=true; CATALOG_MSG='';
+    }
+  }catch(e){
+    CATALOG_DB=false;
+    PRODUCTS.ladies=[]; PRODUCTS.abaya=[];
+    CATALOG_MSG='المتجر مش قادر يوصل للكتالوج — جرّبي تحديث الصفحة';
+  }
+  renderHome();
+}
+/* الإتاحة بكلام بس — الرقم نفسه مش بيظهر للزبون */
+function availLabel(q){
+  const n=Number(q);
+  if(!(n>0)) return 'نفذ';
+  if(n<3) return 'العدد محدود جدًا';
+  if(n<5) return 'العدد محدود';
+  return 'متاح';
 }
 function pushOrder(node,ord){
   const send=()=>{ if(fbPush){ fbPush(`${node}/orders`,ord).catch(()=>queueOrder(node,ord)); } else { queueOrder(node,ord); } };
