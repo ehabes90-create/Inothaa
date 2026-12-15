@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E5F4A">
+<title>أنوثه — القطعة</title>
+<style>
+  :root{--primary:#0E5F4A;--bg:#FAF6EF;--card:#fff;--t1:#2A2118;--t2:#6B6152;--b:#E4DCCC;--green:#1F7A55;--red:#B3261E}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--t1);font-family:'Cairo',system-ui,-apple-system,'Segoe UI',sans-serif;
+       min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom))}
+  .top{width:100%;max-width:460px;display:flex;align-items:center;gap:.5rem;margin:.5rem 0 1rem}
+  .logo{font-weight:800;font-size:1.15rem;color:var(--primary);letter-spacing:.5px}
+  .top .sh{font-size:.72rem;color:var(--t2);margin-inline-start:auto}
+  .card{width:100%;max-width:460px;background:var(--card);border:1px solid var(--b);border-radius:18px;
+        padding:1.1rem;box-shadow:0 10px 30px rgba(14,95,74,.08)}
+  .emoji{width:64px;height:64px;border-radius:16px;background:#E2EFE9;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:.7rem}
+  h1{font-size:1.15rem;margin:0 0 .3rem;line-height:1.35}
+  .price{font-size:1.6rem;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums;margin:.2rem 0 .8rem}
+  .price small{font-size:.8rem;font-weight:600;color:var(--t2)}
+  .row{display:flex;justify-content:space-between;gap:.8rem;padding:.55rem 0;border-bottom:1px dashed var(--b);font-size:.88rem}
+  .row:last-child{border-bottom:none}
+  .row span{color:var(--t2)}
+  .row b{text-align:end}
+  .size{font-size:1.25rem;font-weight:800;color:var(--t1)}
+  .pill{display:inline-block;padding:.2rem .6rem;border-radius:999px;font-size:.78rem;font-weight:700}
+  .pill.ok{background:#E2EFE9;color:var(--green)}
+  .pill.no{background:#FBEAE8;color:var(--red)}
+  .muted{color:var(--t2);font-size:.8rem;line-height:1.7;margin-top:.7rem}
+  .foot{margin-top:1rem;font-size:.72rem;color:var(--t2);text-align:center;line-height:1.8;max-width:460px}
+  .spin{width:26px;height:26px;border:3px solid #D8E4DD;border-top-color:var(--primary);border-radius:50%;animation:sp .8s linear infinite;margin:1.4rem auto}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .empty{text-align:center;padding:1.2rem .4rem}
+  .empty .ic{font-size:2rem;margin-bottom:.5rem}
+  .empty b{display:block;font-size:1rem;margin-bottom:.4rem}
+</style>
+</head>
+<body>
+<div class="top"><div class="logo">أنوثه</div><div class="sh">صفحة القطعة</div></div>
+<div class="card" id="box">
+  <div class="spin" id="spin"></div>
+  <div id="body"></div>
+</div>
+<div class="foot" id="foot"></div>
+<script>
+// صفحة عامة: بتقرا مرايا الأصناف المخصصة للعرض بس (public/<رقم الملصق>).
+// مفيش تسجيل دخول، ومفيش أي قراءة لبيانات تانية غير اللي هنا.
+var DB = 'https://inotha-cc79c-default-rtdb.firebaseio.com';
+var el = function(id){ return document.getElementById(id) };
+function codeFromUrl(){
+  var q = location.search || '';
+  var m = q.match(/[?&]c=([^&#]+)/);
+  var v = m ? m[1] : '';
+  try{ v = decodeURIComponent(v) }catch(e){}
+  return String(v||'').trim().toUpperCase().replace(/\s+/g,'');
+}
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] }) }
+function money(n){ try{ return Number(n||0).toLocaleString('ar-EG') }catch(e){ return String(n||0) } }
+function unavailable(msg){
+  el('spin').style.display='none';
+  el('body').innerHTML = '<div class="empty"><div class="ic">🔍</div><b>القطعة دي مش متاحة دلوقتي</b>'+
+    '<div class="muted">'+esc(msg||'مقدرناش نلاقي بيانات القطعة. جرّب تمسح الكود تاني، أو اسأل في المحل.')+'</div></div>';
+}
+function render(d, code){
+  var size = String(d.sz||'').trim();
+  var sizes = String(d.s||'').trim();
+  var colors = String(d.c||'').trim();
+  var ok = d.ok === true;
+  var rows = '';
+  if(size) rows += '<div class="row"><span>المقاس</span><b class="size">'+esc(size)+'</b></div>';
+  if(sizes) rows += '<div class="row"><span>المقاسات المتاحة</span><b>'+esc(sizes)+'</b></div>';
+  if(colors) rows += '<div class="row"><span>الألوان</span><b>'+esc(colors)+'</b></div>';
+  rows += '<div class="row"><span>متاح في المحل</span><b><span class="pill '+(ok?'ok':'no')+'">'+(ok?'متاح':'خلص دلوقتي')+'</span></b></div>';
+  el('spin').style.display='none';
+  el('body').innerHTML =
+    '<div class="emoji">👗</div>'+
+    '<h1>'+esc(d.n||'قطعة')+'</h1>'+
+    '<div class="price">'+money(d.p)+' <small>ج.م</small></div>'+
+    rows+
+    '<div class="muted">السعر والمقاس بيتحدّثوا من المحل. لو حابب تحجز القطعة، كلّمنا على واتساب.</div>';
+  el('foot').innerHTML = 'كود القطعة: <span dir="ltr" style="font-family:monospace">'+esc(code)+'</span>';
+}
+(function(){
+  var code = codeFromUrl();
+  if(!code){ unavailable('الكود ناقص في الرابط.'); return }
+  var url = DB + '/public/' + encodeURIComponent(code) + '.json';
+  var done = false;
+  var t = setTimeout(function(){ if(!done){ done = true; unavailable('النت بطيء شوية. جرّب تحديث الصفحة.') } }, 12000);
+  fetch(url, { cache: 'no-store' })
+    .then(function(r){ return r.json() })
+    .then(function(d){
+      if(done) return; done = true; clearTimeout(t);
+      if(!d || typeof d !== 'object'){ unavailable(); return }
+      render(d, code);
+    })
+    .catch(function(){ if(done) return; done = true; clearTimeout(t); unavailable() });
+})();
+</script>
+</body>
+</html>
