@@ -828,10 +828,14 @@ async function initFirebase(){
     const {initializeApp}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
     const {getDatabase,ref,push,get}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
     const app=initializeApp(firebaseConfig,'shop');
-    // قاعدة البيانات عليها App Check مفعّل، فمن غير التوكن الطلب بيترفض ويفضل في الطابور
+    /* قاعدة البيانات عليها App Check مفعّل، فمن غير التوكن الطلب بيترفض ويفضل في الطابور.
+       بنستنى التوكن قبل أول قراءة — وبحد أقصى ٨ ثواني عشان ما نعلّقش المتجر لو التوكن مجاش. */
     try{
-      const {initializeAppCheck,ReCaptchaEnterpriseProvider}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js');
-      initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider('6Lf1mUcuAAAAAHKWvMf-Q6edmsRFupk_51re8D3L'),isTokenAutoRefreshEnabled:true});
+      const acMod=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js');
+      const ac=acMod.initializeAppCheck(app,{provider:new acMod.ReCaptchaEnterpriseProvider('6Lf1mUcuAAAAAHKWvMf-Q6edmsRFupk_51re8D3L'),isTokenAutoRefreshEnabled:true});
+      const tok=acMod.getToken(ac).then(function(){ return 'token' }).catch(function(){ return 'no-token' });
+      const got=await Promise.race([tok,new Promise(function(r){ setTimeout(function(){ r('cap') },8000) })]);
+      if(got!=='token') console.warn('AppCheck: token not ready in 8s');
     }catch(e){ console.warn('AppCheck',e); }
     const db=getDatabase(app);
     fbPush=(path,val)=>push(ref(db,path),val);
@@ -844,14 +848,22 @@ let CATALOG_DB=false, CATALOG_MSG='', PICK={};
 let CATALOG_BUSY=false, CATALOG_TRIES=0, CATALOG_TIMER=null, CATALOG_FAILED=false;
 function splitCsv(v){ return String(v||'').split(',').map(function(x){ return x.trim() }).filter(Boolean) }
 
+/* قراءة بوقت حد أقصى: القراءة اللي مش بترد خالص بتبقى محاولة فاشلة، مش تعليق */
+function readWithTimeout(path,ms){
+  return Promise.race([
+    fbGet(path),
+    new Promise(function(_,rej){ setTimeout(function(){ rej(new Error('read-timeout:'+path)) }, ms || 6000) })
+  ]);
+}
+
 /* محاولة واحدة. true يعني الكتالوج بقى على الشاشة. */
 async function catalogueOnce(){
   if(!fbGet) await initFirebase();
   if(!fbGet) return false;
   let list=null;
-  try{ const idx=await fbGet('public/zz_cat'); if(idx && idx.list) list=idx.list }catch(e){}
+  try{ const idx=await readWithTimeout('public/zz_cat',6000); if(idx && idx.list) list=idx.list }catch(e){}
   if(!list){
-    const all=await fbGet('public');
+    const all=await readWithTimeout('public',8000);
     list={};
     Object.keys(all||{}).forEach(function(k){ const e=all[k]; if(e && e.kind==='prod') list[k]=e });
   }
@@ -871,7 +883,8 @@ async function catalogueOnce(){
   return true;
 }
 
-/* بتحاول كل شوية لحد ما الكتالوج يوصل، وبترسم أول ما يوصل — من غير ما الزبونة تعمل أي حاجة. */
+/* بتحاول، وبأول فشل بتقولها بصراحة وبتعرض «جرّبي تاني»، وبتفضل تحاول في الخلفية
+   كل ٥ ثواني — فأول ما الكتالوج يوصل بيظهر لوحده من غير ما الزبونة تعمل حاجة. */
 async function loadCatalogue(){
   if(CATALOG_BUSY) return;
   CATALOG_BUSY=true;
@@ -883,9 +896,10 @@ async function loadCatalogue(){
   if(CATALOG_DB) return;                    /* في كتالوج على الشاشة خلاص — منكسرش اللي ظاهر */
   CATALOG_TRIES++;
   CATALOG_DB=false;
-  if(CATALOG_TRIES<10){
-    CATALOG_MSG='المتجر بيتحدّث دلوقتي';
-    CATALOG_TIMER=setTimeout(loadCatalogue,1500);
+  if(CATALOG_TRIES<8){
+    CATALOG_FAILED=true;
+    CATALOG_MSG='مقدرناش نحمّل المتجر دلوقتي';
+    CATALOG_TIMER=setTimeout(loadCatalogue,5000);
   }else{
     CATALOG_FAILED=true;
     CATALOG_MSG='مقدرناش نحمّل المتجر دلوقتي';
