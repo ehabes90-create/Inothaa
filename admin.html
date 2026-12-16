@@ -416,7 +416,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v54</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v55</div>
   </div>
 </div>
 
@@ -1800,9 +1800,14 @@ async function delOrder(key){
   catch(e){ toast('مش قادر أحذف ('+((e&&e.code)||'')+')','r') }
 }
 /* تأكيد الطلب: في تحديث واحد — خصم المخزون، سطر سجل لكل صنف، بيع آجل، ودين العميل */
+function orderAppliedReal(o){
+  if(!o || !o.stockApplied || !o.saleId) return false;
+  const sid=String(o.saleId);
+  return (DATA.sales||[]).some(function(s){ return String(s._key)===sid && String(s.orderId||'')===String(o.id||'') });
+}
 async function confirmOrder(key,o){
   if(!o){ toast('الطلب مش موجود','r'); return }
-  if(o.stockApplied && !o.reversed){ toast('الطلب ده اتأكد قبل كده — مفيش خصم جديد','g'); return }
+  if(orderAppliedReal(o) && !o.reversed){ toast('الطلب ده اتأكد قبل كده — مفيش خصم جديد','g'); return }
   const m=orderLines(o);
   const total=ordTotal(o);
   const now=ts(), dateStr=dStr();
@@ -1830,7 +1835,8 @@ async function confirmOrder(key,o){
     if(ex&&ex._key) upd[`${CUR}/creds/${ex._key}`]=Object.assign(ordPlain(ex),{amount:(Number(ex.amount)||0)+total,lastDate:dateStr});
     else upd[`${CUR}/creds/${db.ref(`${CUR}/creds`).push().key}`]={name:cname,amount:total,paid:0,date:dateStr,lastDate:dateStr};
   }
-  const stamp=Object.assign(ordPlain(o),{status:'confirmed',stockApplied:true,saleId:saleKey,stockShort:shorts,stockMissed:m.missed,appliedAt:now});
+  const base=ordPlain(o); delete base.role; delete base.stockApplied; delete base.saleId;
+  const stamp=Object.assign(base,{status:'confirmed',stockApplied:true,saleId:saleKey,stockShort:shorts,stockMissed:m.missed,appliedAt:now});
   stamp.reversed=false; delete stamp.reversedAt;
   upd[`${CUR}/orders/${key}`]=stamp;
   try{
@@ -1883,7 +1889,7 @@ async function updOrd(key,status){
   if(!key) return;
   const o=(DATA.orders||[]).find(function(x){ return x._key===key });
   if(status==='confirmed') return confirmOrder(key,o);
-  if(o&&o.stockApplied&&!o.reversed&&(status==='cancelled'||status==='pending')) return cancelConfirmedOrder(key,o,status);
+  if(o&&orderAppliedReal(o)&&!o.reversed&&(status==='cancelled'||status==='pending')) return cancelConfirmedOrder(key,o,status);
   await db.ref(`${CUR}/orders/${key}`).update({status});
   toast('✅ تم تحديث الطلب','g');
 }
