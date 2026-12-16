@@ -611,6 +611,9 @@ function updateBadge(){
 /* ── السلة ── */
 function cartItems(){
   const c=getCart();
+  const dead=Object.keys(c).filter(function(k){ return !findP(String(k).split('|')[0]) });
+  /* قطعة اتضافت قبل ما الكتالوج يوصل وبقت مش موجودة: بنشيلها من السلة بدل ما الطلب يقع في السكات */
+  if(dead.length){ dead.forEach(function(k){ delete c[k] }); setCart(c) }
   return Object.keys(c).map(function(k){
     const parts=String(k).split('|');
     const base=findP(parts[0]);
@@ -666,6 +669,7 @@ function goCheckout(){
         <button id="dlv-free" class="pay-opt sel" onclick="selDlv('delivery')">🚚 توصيل مجاني داخل ملوي وقرى ملوي</button>
         <button id="dlv-pick" class="pay-opt" onclick="selDlv('pickup')">🏬 استلام من المحل</button>
       </div>
+      <div style="font-size:.8rem;font-weight:700;color:#0E5F4A;background:#E2EFE9;border-radius:12px;padding:.55rem .7rem;text-align:center;margin-top:.6rem">🔄 الاستبدال خلال ٣ أيام</div>
       <div id="dlv-pick-box" class="dlvbox" style="display:none">📍 ${SHOP.address}<br><span style="color:var(--t3)">${SHOP.hours||''}</span></div>
       <input class="sfi" id="o-addr" placeholder="العنوان / المنطقة / الشارع *" autocomplete="street-address" oninput="dlvHint()">
       <input class="sfi" id="o-note" placeholder="ملاحظات — لون مفضل، مقاس... (اختياري)">
@@ -725,6 +729,7 @@ function submitOrder(){
   if(phone.replace(/\D/g,'').length<10){toast('أدخلي رقم هاتف صحيح');return}
   if(DLV==='delivery' && !addr){toast('أدخلي عنوانك');return}
   const items=cartItems();
+  if(!items.length){ toast('السلة اتغيرت — رجعي للسلة واختاري القطعة تاني'); return }
   const total=items.reduce((a,p)=>a+p.price*p.qty,0);
   const pay=el('o-pay').value||'cash';
   const note=(el('o-note').value||'').trim();
@@ -756,7 +761,7 @@ function submitOrder(){
 function escS(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] }) }
 function showSuccess(name,oid){
   el('scheckout-body').innerHTML = `<div class="suc-wrap"><div class="suc-ico">🎉</div><div class="suc-h">تم تأكيد طلبك!</div>
-    <div class="suc-p">شكراً لكِ ${escS(name)} 🌸<br>رقم طلبك: <strong>#${escS(String(oid).slice(-4))}</strong><br>لو واتساب مافتحش، اضغطي الزرار تحت وابعتيهلنا.<br>هنأكدلك السعر والتوصيل في أقرب وقت.</div>
+    <div class="suc-p">شكراً لكِ ${escS(name)} 🌸<br>رقم طلبك: <strong>#${escS(String(oid).slice(-4))}</strong><br>لو واتساب مافتحش، اضغطي الزرار تحت وابعتيهلنا.<br>هنأكدلك السعر والتوصيل في أقرب وقت.<br>🔄 الاستبدال خلال ٣ أيام</div>
     <a href="https://wa.me/${SHOP.wa}" target="_blank" rel="noopener" style="display:block;padding:.85rem;border-radius:var(--r2);background:linear-gradient(135deg,#1a9e50,#25d366);color:#fff;font-weight:700;font-size:.9rem;margin-bottom:.6rem">💬 افتحي واتساب</a>
     <button onclick="sGoPage('sg-orders')" style="width:100%;padding:.85rem;border-radius:var(--r2);border:1px solid var(--line);color:var(--t1);font-weight:700;font-size:.9rem;margin-bottom:.6rem">📦 تتبع طلبي</button>
     <button onclick="sGoPage('sg-home')" style="width:100%;padding:.85rem;border-radius:var(--r2);border:1px solid var(--line);color:var(--t2);font-weight:700;font-size:.9rem">🏠 الرئيسية</button></div>`;
@@ -790,7 +795,7 @@ function renderBranch(){
     </div>
     <div class="br-card">
       <div class="br-name">🛍️ خدماتنا</div>
-      <div class="br-info">✅ دفع عند الاستلام<br>✅ توصيل داخل ملوي والمنيا<br>✅ إمكانية التبديل والاستبدال<br>✅ تشكيلة جديدة باستمرار</div>
+      <div class="br-info">✅ دفع عند الاستلام<br>✅ توصيل داخل ملوي والمنيا<br>✅ الاستبدال خلال ٣ أيام<br>✅ تشكيلة جديدة باستمرار</div>
     </div>`;
 }
 
