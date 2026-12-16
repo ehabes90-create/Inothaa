@@ -64,6 +64,17 @@ function unavailable(msg){
   el('body').innerHTML = '<div class="empty"><div class="ic">🔍</div><b>القطعة دي مش متاحة دلوقتي</b>'+
     '<div class="muted">'+esc(msg||'مقدرناش نلاقي بيانات القطعة. جرّب تمسح الكود تاني، أو اسأل في المحل.')+'</div></div>';
 }
+function loadFailed(){
+  el('spin').style.display='none';
+  el('body').innerHTML = '<div class="empty"><div class="ic">📶</div><b>مقدرناش نجيب بيانات القطعة</b>'+
+    '<div class="muted">النت فصل أو بطيء. جرّب تاني بعد شوية.</div>'+
+    '<button onclick="retryPiece()" style="margin-top:1rem;padding:.7rem 1.5rem;border-radius:30px;background:#0E5F4A;color:#fff;font-weight:700;font-size:.85rem">🔄 جرّب تاني</button></div>';
+}
+function retryPiece(){
+  el('spin').style.display='block';
+  el('body').innerHTML='';
+  boot();
+}
 function render(d, code){
   var size = String(d.sz||'').trim();
   var sizes = String(d.s||'').trim();
@@ -105,8 +116,8 @@ function boot(){
   var code = codeFromUrl();
   if(!code){ unavailable('الكود ناقص في الرابط.'); return }
   var done = false;
-  var t = setTimeout(function(){ if(!done){ done=true; unavailable('النت بطيء شوية. جرّب تحديث الصفحة.') } }, 18000);
-  var fail = function(){ if(done) return; done=true; clearTimeout(t); unavailable() };
+  var t = setTimeout(function(){ if(!done){ done=true; loadFailed() } }, 20000);
+  var fail = function(){ if(done) return; done=true; clearTimeout(t); loadFailed() };
   loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js')
     .then(function(){ return loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js') })
     .then(function(){ return loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check-compat.js') })
