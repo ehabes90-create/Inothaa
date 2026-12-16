@@ -269,6 +269,24 @@ footer{background:#0E5F4A;border-top:none;padding:2.6rem 1.2rem 5.5rem;text-alig
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
+<script>
+/* لمسة بدري: الزبونة ممكن تدوس على قسم قبل ما التطبيق يجهز (نت بطيء).
+   بنفتكر اختيارها ونوريها إنه بيفتح، وأول ما التطبيق يجهز بيدخل القسم على طول. */
+window.__wantShop = null;
+if (typeof window.openShop !== 'function') {
+  window.openShop = function(sec){
+    window.__wantShop = (sec === 'abaya' ? 'abaya' : 'ladies');
+    if (document.getElementById('want-shop')) return;
+    var b = document.createElement('div');
+    b.id = 'want-shop';
+    b.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#FAF6EF;display:flex;align-items:center;'
+      + 'justify-content:center;font:700 16px/1.8 system-ui,-apple-system,sans-serif;color:#0E5F4A;'
+      + 'text-align:center;padding:2rem';
+    b.textContent = '⏳ بيفتح المتجر…';
+    document.body.appendChild(b);
+  };
+}
+</script>
 </head>
 <body>
 <div id="site-wrap">
@@ -504,6 +522,8 @@ const setOrders=o=>writeJSON('sh_orders_v2',o);
 
 /* ── التنقل ── */
 function openShop(sec){
+  var __w=document.getElementById('want-shop'); if(__w) __w.remove();
+  window.__wantShop=null;
   SEC=sec; CAT='الكل'; srch='';
   el('site-wrap').style.display='none';
   el('shop-wrap').style.display='block';
@@ -928,6 +948,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   idle(()=>{ initFirebase().then(flushQueue).then(()=>loadCatalogue()); });
 });
 window.addEventListener('online',()=>{initFirebase().then(flushQueue).then(()=>loadCatalogue())});
+/* لو الزبونة داست على قسم قبل ما التطبيق يجهز، بندخل القسم دلوقتي */
+try{ if(window.__wantShop){ var __ws=window.__wantShop; window.__wantShop=null; openShop(__ws) } }catch(e){}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ClothingStore","name":"أنوثه","alternateName":"ONOSA","description":"محل ملابس السيدات والبنات وكوليكشن العبايات في ملوي، المنيا","url":"https://ehabes90-create.github.io/Inothaa/","image":"https://ehabes90-create.github.io/Inothaa/og-image.jpg","telephone":"+201000380506","address":{"@type":"PostalAddress","streetAddress":"فانوس مول، شارع العرفاني، أمام شركة we","addressLocality":"ملوي","addressRegion":"المنيا","postalCode":"61631","addressCountry":"EG"},"geo":{"@type":"GeoCoordinates","latitude":27.7358776,"longitude":30.8448233},"hasMap":"https://www.google.com/maps/search/?api=1&query=%D9%85%D8%AD%D9%84%20%D8%A7%D9%86%D9%88%D8%AB%D9%87%20%D9%84%D9%84%D9%85%D9%84%D8%A7%D8%A8%D8%B3%20%D8%A7%D9%84%D9%83%D8%A7%D8%AC%D9%88%D8%A7%D9%84%20%D9%88%20%D8%A7%D9%84%D8%B9%D8%A8%D8%A7%D9%8A%D8%A7%D8%AA&query_place_id=ChIJN7dwPwDXRBQRXlkqSlyRBRQ","openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],"opens":"11:00","closes":"23:30"}],"priceRange":"$$","sameAs":["https://www.facebook.com/share/1GsPQdTJ3S/"]}
