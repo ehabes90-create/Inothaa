@@ -189,6 +189,21 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .sp{background:var(--amber-t);color:var(--amber);border-color:#EFD9B0}.sc2{background:var(--green-t);color:var(--green);border-color:#BFDCCE}.ssh{background:var(--blue-t);color:var(--blue);border-color:#C3D9EA}.sd{background:var(--primary);color:#fff;border-color:var(--primary)}.sx{background:var(--red-t);color:var(--red);border-color:#F0C6C0}
 .ometa{font-size:.78rem;color:var(--t2);line-height:1.85;margin-bottom:.58rem}
 .otot{font-weight:700;color:var(--primary);font-size:.84rem}
+#lbl-print{display:none}
+@media print{
+  body>*{display:none !important}
+  body>#lbl-print{display:block !important}
+  @page{size:A4;margin:10mm}
+  #lbl-print .lpg{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(7,1fr);gap:2mm;height:276mm;page-break-after:always;position:relative;padding-bottom:5mm}
+  #lbl-print .lpg:last-child{page-break-after:auto}
+  #lbl-print .llb{border:1px dashed #999;border-radius:2mm;padding:1mm;text-align:center;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+  #lbl-print .lnum{font-size:11pt;font-weight:900;line-height:1.1;margin-bottom:.5mm}
+  #lbl-print .lqr svg{width:100%;height:auto;max-height:17mm;display:block}
+  #lbl-print .lcd{font-size:8pt;font-family:monospace;direction:ltr;letter-spacing:.5px}
+  #lbl-print .lnm{font-size:6.5pt;line-height:1.15;max-height:6mm;overflow:hidden}
+  #lbl-print .lpr{font-size:6.5pt;color:#0E5F4A;font-weight:700}
+  #lbl-print .lfoot{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:7pt;color:#666}
+}
 .phgrid{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem}
 .phcell{position:relative;width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--b);background:var(--bg)}
 .phcell img{width:100%;height:100%;object-fit:cover;display:block}
@@ -401,7 +416,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v52</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v54</div>
   </div>
 </div>
 
@@ -575,6 +590,16 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
       <div class="fg"><label class="fl">رقم الهاتف</label><input class="fi" id="st-phone" value="01009399545"></div>
       <div class="fg"><label class="fl">واتساب</label><input class="fi" id="st-wa" value="201009399545"></div>
       <button class="btn btn-gold" onclick="saveSet()">💾 حفظ</button>
+    </div>
+    <div class="card" style="margin-top:.7rem" data-owner-only>
+      <div class="ctitle">🏷️ طباعة الملصقات</div>
+      <div class="ps" style="margin-bottom:.6rem">500 ملصق جاهزين للطباعة على ورق A4 — 35 ملصق في الصفحة. الكود في الـQR بيفتح صفحة القطعة للزبون.</div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <button class="btn btn-gold" style="flex:1;min-width:9rem" onclick="printLabelsInApp('all')">🖨️ كل الـ500 ملصق</button>
+        <button class="btn btn-out" style="flex:1;min-width:9rem" onclick="printLabelsInApp('bound')">🏷️ المربوطة بس</button>
+      </div>
+      <div class="ps" id="lbl-bound-count" style="margin-top:.5rem">مربوط دلوقتي: <b id="lbl-bound-n">0</b> ملصق</div>
+      <a class="btn btn-out" style="display:block;text-align:center;margin-top:.5rem;text-decoration:none" href="ONOSA-QR-labels-500-url.pdf" target="_blank" rel="noopener">⬇️ نسخة PDF للطباعة من الكمبيوتر</a>
     </div>
     <div class="card" style="margin-top:.7rem" data-owner-only>
       <div class="ctitle">👥 الموظفين والحسابات</div>
@@ -1149,7 +1174,11 @@ function chgPass(){const p=el('pn').value||'';if(p.length<8){toast('كلمة ا�
 // ══════════════════════════════════════════
 const navMap={'pg-dash':'nb-dash','pg-sales':'nb-sales','pg-stock':'nb-stock','pg-acc':'nb-acc','pg-orders':'nb-orders','pg-set':'nb-set','pg-month':'nb-month'};
 const rendMap={'pg-set':()=>showUid(),'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>{renderStock();stockFocus()},'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff(),'pg-month':()=>renderMonth()};
-function goPage(id){if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]()}
+function refreshBoundCount(){
+  const n=el('lbl-bound-n'); if(n) n.textContent=String(boundLabelCodes().length);
+}
+function goPage(id){
+  if(id==='pg-set') setTimeout(function(){ try{ refreshBoundCount() }catch(e){} }, 50);if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]()}
 setTimeout(()=>{ if(!DATA_READY){ DATA_READY=true; try{ renderDash(); renderSales(); }catch(e){} } }, 7000);
 function initApp(){const d=new Date();el('tdate').textContent=d.toLocaleDateString('ar-EG',{weekday:'short',month:'long',day:'numeric'});renderDash();checkNotifs();updateSyncBar()}
 
@@ -2090,7 +2119,12 @@ if('serviceWorker' in navigator){
 /* ── scanner ── */
 let scanStream=null, scanRAF=null, scanMode='sale', scanLast='', scanLastAt=0;
 const SCAN={bd:null,canvas:null};
-try{ if('BarcodeDetector' in window){ SCAN.bd=new BarcodeDetector({formats:['qr_code']}) } }catch(e){ SCAN.bd=null }
+try{
+  if('BarcodeDetector' in window){
+    try{ SCAN.bd=new BarcodeDetector({formats:['qr_code','ean_13','ean_8','upc_a','upc_e','code_128']}) }
+    catch(e){ SCAN.bd=new BarcodeDetector({formats:['qr_code']}) }
+  }
+}catch(e){ SCAN.bd=null }
 function scanModeNow(){
   if(el('pg-stock').classList.contains('active')) return 'stock';
   if(el('pg-sales').classList.contains('active')) return 'sale';
@@ -2143,6 +2177,7 @@ function scanCamReason(e){
 async function retryScan(){
   if(scanBusy) return;
   scanMsg('بنجهّز الكاميرا...');
+  loadJsQR(); loadZXing();
   await startCamera();
 }
 async function startCamera(){
@@ -2225,6 +2260,38 @@ function scanFrameResult(val){
   scanFrameCode = k; scanFrameMissAt = 0;
   onCode(val);
 }
+/* باركود 1D: EAN-13/EAN-8/UPC-A/UPC-E/Code128 — مكتبة محلية، بتتحمّل مع فتح الماسح */
+let zxLoading=null, ZX_READER=null;
+function loadZXing(){
+  if(window.ZXing){ try{ ZX_READER=ZX_READER||new ZXing.MultiFormatReader();
+    const h=new Map(); h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
+    h.set(ZXing.DecodeHintType.TRY_HARDER,true); ZX_READER.setHints(h); return Promise.resolve(true) }catch(e){ return Promise.resolve(false) } }
+  if(zxLoading) return zxLoading;
+  zxLoading = loadScript('zxing.js')
+    .then(function(){ try{
+      ZX_READER=new ZXing.MultiFormatReader();
+      const h=new Map(); h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
+      h.set(ZXing.DecodeHintType.TRY_HARDER,true); ZX_READER.setHints(h); return true }catch(e){ return false } })
+    .catch(function(){ zxLoading=null; return false });
+  return zxLoading;
+}
+function zxingDecode(ctx,w,h){
+  if(!ZX_READER || !window.ZXing) return null;
+  try{
+    let src=null;
+    if(ZXing.HTMLCanvasElementLuminanceSource && ctx && ctx.canvas){
+      src=new ZXing.HTMLCanvasElementLuminanceSource(ctx.canvas);
+    } else {
+      const img=ctx.getImageData(0,0,w,h);
+      const lum=new Uint8ClampedArray(w*h);
+      for(let i=0,j=0;i<lum.length;i++,j+=4){ lum[i]=(img.data[j]*299+img.data[j+1]*587+img.data[j+2]*114)/1000 }
+      src=new ZXing.RGBLuminanceSource(lum,w,h);
+    }
+    const bmp=new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src));
+    const res=ZX_READER.decode(bmp);
+    return res && res.getText ? String(res.getText()) : null;
+  }catch(e){ return null }
+}
 function scanLoop(){
   const v=el('scan-video'), cv=el('scan-canvas');
   const tick=()=>{
@@ -2236,13 +2303,18 @@ function scanLoop(){
       const ctx=cv.getContext('2d',{willReadFrequently:true});
       ctx.drawImage(v,0,0,w,h);
       if(SCAN.bd){
-        SCAN.bd.detect(cv).then(codes=>{ scanFrameResult(codes && codes.length ? codes[0].rawValue : null) }).catch(()=>{});
+        SCAN.bd.detect(cv).then(codes=>{
+          const val=(codes && codes.length) ? codes[0].rawValue : null;
+          scanFrameResult(val || zxingDecode(ctx,w,h));
+        }).catch(function(){ scanFrameResult(zxingDecode(ctx,w,h)) });
       } else if(window.jsQR){
         try{
           const img=ctx.getImageData(0,0,w,h);
           const r=jsQR(img.data,w,h,{inversionAttempts:'dontInvert'});
-          scanFrameResult(r && r.data ? r.data : null);
+          scanFrameResult((r && r.data) ? r.data : zxingDecode(ctx,w,h));
         }catch(e){}
+      } else {
+        scanFrameResult(zxingDecode(ctx,w,h));
       }
     }
     scanRAF=requestAnimationFrame(tick);
@@ -2918,6 +2990,47 @@ function printLabelsWindow(){
   w.document.close();
 }
 
+/* ── طباعة الملصقات جوه التطبيق: 5 × 7 في الصفحة، رقم كبير فوق كل ملصق ── */
+function allLabelCodes(){
+  const out=[];
+  for(let i=1;i<=500;i++) out.push('ONO-'+String(i).padStart(4,'0'));
+  return out;
+}
+function boundLabelCodes(){
+  const out=[];
+  (allP()||[]).forEach(function(p){ const c=labelCodeOf(p); if(c) out.push({code:c, name:p.name, price:p.price}) });
+  return out;
+}
+function labelCellHTML(n, code, p){
+  const q=qrcode(0,'M'); q.addData(PUB_BASE+encodeURIComponent(code)); q.make();
+  return '<div class="llb"><div class="lnum">'+n+'</div><div class="lqr">'+q.createSvgTag({cellSize:3,margin:0})+'</div>'
+    + '<div class="lcd">'+esc(code)+'</div>'
+    + (p?'<div class="lnm">'+esc(p.name)+'</div><div class="lpr">'+fmt(p.price)+' ج</div>':'')
+    + '</div>';
+}
+function printLabelsInApp(mode){
+  if(!(ROLE && ROLE.role==='owner')){ toast('طباعة الملصقات للمالك بس','r'); return }
+  if(typeof qrcode!=='function'){ toast('مولّد الأكواد مش محمّل — افتح الصفحة تاني','r'); return }
+  const bmap={};
+  boundLabelCodes().forEach(function(x){ bmap[x.code]=x });
+  const list = (mode==='bound')
+    ? boundLabelCodes().map(function(x){ return {code:x.code, p:x} })
+    : allLabelCodes().map(function(c){ return {code:c, p:bmap[c]||null} });
+  if(!list.length){ toast('مفيش ملصقات مربوطة لسه — اربط ملصق بصنف الأول','r'); return }
+  const per=35, pages=Math.ceil(list.length/per);
+  let html='';
+  for(let pg=0; pg<pages; pg++){
+    const slice=list.slice(pg*per,(pg+1)*per);
+    html+='<div class="lpg">'+slice.map(function(it,i){ return labelCellHTML(pg*per+i+1, it.code, it.p) }).join('')
+      +'<div class="lfoot">صفحة '+(pg+1)+' من '+pages+' — أنوثه</div></div>';
+  }
+  let box=el('lbl-print'); if(box) box.remove();
+  box=document.createElement('div'); box.id='lbl-print';
+  box.innerHTML=html;
+  document.body.appendChild(box);
+  toast('🖨️ '+list.length+' ملصق في '+pages+' صفحة — اختار الطابعة','g');
+  setTimeout(function(){ try{ window.print() }catch(e){} }, 700);
+}
 /* ── CSV backup ── */
 function backupCSV(){
   const B = CUR==='ladies' ? 'سيدات' : 'عبايات';
