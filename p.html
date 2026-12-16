@@ -28,6 +28,8 @@
   .pill.ok{background:#E2EFE9;color:var(--green)}
   .pill.no{background:#FBEAE8;color:var(--red)}
   .muted{color:var(--t2);font-size:.8rem;line-height:1.7;margin-top:.7rem}
+  .ret{background:#E2EFE9;color:var(--green);border-radius:12px;padding:.55rem .7rem;font-size:.85rem;
+       font-weight:700;text-align:center;margin:.2rem 0 .8rem}
   .foot{margin-top:1rem;font-size:.72rem;color:var(--t2);text-align:center;line-height:1.8;max-width:460px}
   .spin{width:26px;height:26px;border:3px solid #D8E4DD;border-top-color:var(--primary);border-radius:50%;animation:sp .8s linear infinite;margin:1.4rem auto}
   @keyframes sp{to{transform:rotate(360deg)}}
@@ -78,6 +80,7 @@ function render(d, code){
     '<h1>'+esc(d.n||'قطعة')+'</h1>'+
     '<div class="price">'+money(d.p)+' <small>ج.م</small></div>'+
     rows+
+    '<div class="ret">🔄 الاستبدال خلال ٣ أيام</div>'+
     '<div class="muted">السعر والمقاس بيتحدّثوا من المحل. لو حابب تحجز القطعة، كلّمنا على واتساب.</div>';
   el('foot').innerHTML = 'كود القطعة: <span dir="ltr" style="font-family:monospace">'+esc(code)+'</span>';
 }
