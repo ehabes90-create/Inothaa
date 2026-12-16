@@ -1,6 +1,6 @@
 /* أنوثه — service worker
    نسخة الكاش: زوّد الرقم ده مع أي تعديل على الملفات الأساسية */
-const CACHE = 'anotha-v61';
+const CACHE = 'anotha-v62';
 
 /* أيقونة الآيفون: الصورة نفسها متخزنة كنص base64 في apple-icon.b64
    (لأن رفع الملفات الثنائية على الريبو مش متاح)، والـ service worker
@@ -48,11 +48,22 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  e.waitUntil((async function(){
+    /* ١. كل كاش قديم بيتشال */
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+    /* ٢. وأي رد متخزن لموقع تاني (قاعدة البيانات) بيتشال من الكاش الحالي —
+          ده اللي كان بيخلي المتجر يعرض كتالوج قديم على الموبايل */
+    try{
+      const c = await caches.open(CACHE);
+      const reqs = await c.keys();
+      await Promise.all(reqs
+        .filter(function(r){ try{ return new URL(r.url).origin !== location.origin }catch(e){ return true } })
+        .map(function(r){ return c.delete(r) }));
+    }catch(e){}
+    /* ٣. وبياخد السيطرة على أي صفحة مفتوحة على طول */
+    try{ await self.clients.claim() }catch(e){}
+  })());
 });
 
 self.addEventListener('fetch', e => {
@@ -89,16 +100,6 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // خارج الموقع (خط Cairo + سكربتات Firebase): استخدم الكاش وحدّثه في الخلفية
-  e.respondWith(
-    caches.match(req).then(hit => {
-      const net = fetch(req).then(res => {
-        if (res && (res.ok || res.type === 'opaque')) {
-          caches.open(CACHE).then(c => c.put(req, res.clone())).catch(() => {});
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
-  );
+  /* كل حاجة برّه الموقع (قاعدة البيانات، الخط، سكربتات Firebase) بتروح للشبكة زي ما هي.
+     ممنوع الكاش يرد على قاعدة البيانات: كده ممكن المتجر يشوف كتالوج قديم. */
 });
