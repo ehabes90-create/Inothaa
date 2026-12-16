@@ -69,6 +69,9 @@ nav.scrolled{background:rgba(250,246,239,.93);backdrop-filter:blur(18px);border-
 .spimgrow::-webkit-scrollbar{display:none}
 .spimgpic{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;border-radius:14px}
 .spimgph{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:2.4rem;opacity:.55}
+.dlvbox{margin:.45rem 0 .2rem;padding:.6rem .7rem;border-radius:12px;background:rgba(14,95,74,.07);font-size:.78rem;font-weight:700;line-height:1.6;color:var(--t1)}
+.dlvout{margin:.45rem 0 .2rem;padding:.6rem .7rem;border-radius:12px;background:rgba(179,38,30,.08);font-size:.76rem;font-weight:700;color:#B3261E;line-height:1.6}
+.dlvout a{display:inline-block;margin-top:.2rem;color:#0E5F4A;font-weight:800}
 .spchips{display:flex;flex-wrap:wrap;gap:.28rem;margin:.35rem 0 .1rem;align-items:center}
 .spclbl{font-size:.68rem;color:var(--t3);font-weight:700}
 .spchip{font-family:inherit;font-size:.7rem;font-weight:700;padding:.22rem .5rem;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--t2)}
@@ -658,7 +661,13 @@ function goCheckout(){
       <div class="sec-head" style="padding:.4rem 0 .6rem"><div class="sec-head2">👤 بياناتك</div></div>
       <input class="sfi" id="o-name" placeholder="الاسم الكامل *" autocomplete="name">
       <input class="sfi" id="o-phone" type="tel" inputmode="numeric" placeholder="رقم الهاتف * (01xxxxxxxxx)" maxlength="11" autocomplete="tel">
-      <input class="sfi" id="o-addr" placeholder="العنوان / المنطقة / الشارع *" autocomplete="street-address">
+      <div class="sec-head" style="padding:.6rem 0 .5rem"><div class="sec-head2">🚚 التوصيل</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem">
+        <button id="dlv-free" class="pay-opt sel" onclick="selDlv('delivery')">🚚 توصيل مجاني داخل ملوي وقرى ملوي</button>
+        <button id="dlv-pick" class="pay-opt" onclick="selDlv('pickup')">🏬 استلام من المحل</button>
+      </div>
+      <div id="dlv-pick-box" class="dlvbox" style="display:none">📍 ${SHOP.address}<br><span style="color:var(--t3)">${SHOP.hours||''}</span></div>
+      <input class="sfi" id="o-addr" placeholder="العنوان / المنطقة / الشارع *" autocomplete="street-address" oninput="dlvHint()">
       <input class="sfi" id="o-note" placeholder="ملاحظات — لون مفضل، مقاس... (اختياري)">
       <div class="sec-head" style="padding:.6rem 0 .6rem"><div class="sec-head2">💳 طريقة الدفع</div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem">
@@ -671,6 +680,18 @@ function goCheckout(){
     </div>`;
   sGoPage('sg-checkout');
 }
+let DLV='delivery';
+function inMinya(a){ return /ملوي|ملوى|ملاوي/i.test(String(a||'')) }
+function selDlv(k){
+  DLV = (k==='pickup')?'pickup':'delivery';
+  const f=el('dlv-free'), p=el('dlv-pick');
+  if(f) f.className='pay-opt'+(DLV==='delivery'?' sel':'');
+  if(p) p.className='pay-opt'+(DLV==='pickup'?' sel':'');
+  const box=el('dlv-pick-box'); if(box) box.style.display=(DLV==='pickup')?'block':'none';
+  const ad=el('o-addr'); if(ad) ad.placeholder = (DLV==='pickup') ? 'العنوان (اختياري لو هتستلم)' : 'العنوان / المنطقة / الشارع *';
+  dlvHint();
+}
+function dlvHint(){}
 function selPay(t){
   el('o-pay').value=t;
   ['cash','online'].forEach(x=>{const b=el('pay-'+x); if(b) b.className='pay-opt'+(x===t?' sel':'')});
@@ -702,7 +723,7 @@ function submitOrder(){
   const addr=(el('o-addr').value||'').trim();
   if(!name){toast('أدخلي اسمك الكريم');return}
   if(phone.replace(/\D/g,'').length<10){toast('أدخلي رقم هاتف صحيح');return}
-  if(!addr){toast('أدخلي عنوانك');return}
+  if(DLV==='delivery' && !addr){toast('أدخلي عنوانك');return}
   const items=cartItems();
   const total=items.reduce((a,p)=>a+p.price*p.qty,0);
   const pay=el('o-pay').value||'cash';
@@ -713,7 +734,8 @@ function submitOrder(){
   const now=Date.now();
   const ords=Object.keys(groups).map(function(nd,i){
     const gi=groups[nd].map(function(p){ var it={id:p.id,pid:p.id,name:p.name,price:p.price,qty:p.qty,emoji:p.emoji,branch:nd}; if(p.size) it.size=p.size; if(p.color) it.color=p.color; return it });
-    return {id:now+i,name,phone,address:addr,note,pay,items:gi,
+    return {id:now+i,name,phone,address:addr||'استلام من المحل',note,pay,items:gi,
+            delivery:DLV,
             total:gi.reduce((a,p)=>a+p.price*p.qty,0),status:'pending',
             dateStr:new Date().toLocaleDateString('ar-EG'),ts:now,section:nd};
   });
@@ -722,6 +744,7 @@ function submitOrder(){
   const msg = `🛍️ طلب جديد — أنوثه\n━━━━━━━━━━━━━━\n👤 ${name}\n📞 ${phone}\n📍 ${addr}\n━━━━━━━━━━━━━━\n`
     + items.map(p=>`• ${p.emoji} ${p.name} × ${p.qty} = ${fmt(p.price*p.qty)} ج`).join('\n')
     + `\n━━━━━━━━━━━━━━\n💰 الإجمالي: ${fmt(total)} ج\n💳 ${pay==='cash'?'دفع عند الاستلام':'دفع إلكتروني'}`
+    + `\n${DLV==='pickup'?'🏬 استلام من المحل':'🚚 توصيل مجاني داخل ملوي وقرى ملوي'}`
     + (note?`\n📝 ${note}`:'');
   window.open(`https://wa.me/${SHOP.wa}?text=${encodeURIComponent(msg)}`,'_blank');
   /* الطلب بيتسجل في لوحة الإدارة (Firebase) من غير ما يعطّل الواتساب */
