@@ -189,6 +189,12 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .sp{background:var(--amber-t);color:var(--amber);border-color:#EFD9B0}.sc2{background:var(--green-t);color:var(--green);border-color:#BFDCCE}.ssh{background:var(--blue-t);color:var(--blue);border-color:#C3D9EA}.sd{background:var(--primary);color:#fff;border-color:var(--primary)}.sx{background:var(--red-t);color:var(--red);border-color:#F0C6C0}
 .ometa{font-size:.78rem;color:var(--t2);line-height:1.85;margin-bottom:.58rem}
 .otot{font-weight:700;color:var(--primary);font-size:.84rem}
+.phgrid{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem}
+.phcell{position:relative;width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--b);background:var(--bg)}
+.phcell img{width:100%;height:100%;object-fit:cover;display:block}
+.phx{position:absolute;top:2px;inset-inline-end:2px;width:18px;height:18px;border-radius:50%;border:0;background:rgba(27,38,34,.75);color:#fff;font-size:.62rem;line-height:1;cursor:pointer}
+.phempty{font-size:.7rem;color:var(--t3);padding:.35rem 0}
+.semimg{width:100%;height:100%;object-fit:cover;border-radius:10px}
 .owarn{margin-top:.35rem;font-size:.73rem;font-weight:700;color:var(--red);background:var(--red-t);border-radius:8px;padding:.35rem .5rem;line-height:1.5}
 .onote{margin-top:.35rem;font-size:.73rem;font-weight:700;color:var(--t2);background:rgba(27,38,34,.06);border-radius:8px;padding:.35rem .5rem;line-height:1.5}
 .osel{width:100%;padding:.55rem .72rem;min-height:44px;background:var(--card);border:1.5px solid var(--b2);border-radius:8px;color:var(--t1);font-size:.82rem}
@@ -395,7 +401,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v49</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v50</div>
   </div>
 </div>
 
@@ -1384,6 +1390,9 @@ function renderStock(){
     <div class="frow"><div class="fg"><label class="fl">💰 سعر البيع *</label><input class="fi" type="number" id="npr" placeholder="0"></div><div class="fg"><label class="fl">🔢 الكمية الأولية *</label><input class="fi" type="number" id="nq" placeholder="0"></div></div>
     <div class="fg"><label class="fl">📏 المقاسات <span class="ps" id="add-sizes-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="add-sizes-box"></div></div>
     <div class="fg"><label class="fl">🎨 الألوان <span class="ps" id="add-colors-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="add-colors-box"></div></div>
+<div class="fg"><label class="fl">📷 صور القطعة <span class="ps" id="ph-cnt-add" style="font-size:.7rem"></span></label>
+<input class="fi" type="file" accept="image/*" multiple onchange="phPick(this,'add')" style="padding:.45rem">
+<div class="phgrid" id="ph-add"></div></div>
     <div class="frow"><div class="fg"><label class="fl">⚠️ حد التنبيه</label><input class="fi" type="number" id="na" value="5"></div><div class="fg"><label class="fl">📂 الفئة *</label><select class="fs" id="ncat">${cats.map(c=>`<option>${c}</option>`).join('')}</select></div></div>
     <div class="fg"><label class="fl">🎨 أيقونة</label><div class="epick" id="epick">${['👗','👚','👖','🎀','🖤','✨','🌸','👘','🧕','💜','🤍','🌙','💃','👕','🕊️','💎','🌺','🏃'].map((e,i)=>`<button class="ep ${i===0?'on':''}" onclick="pickEm('${e}',this)">${e}</button>`).join('')}</div><input type="hidden" id="nem" value="👗"></div>
     <div style="background:var(--bg);border:1px solid var(--b);border-radius:var(--r2);padding:.68rem;text-align:center;margin-bottom:.82rem"><span id="pem" style="font-size:1.75rem">👗</span><span id="pnm" style="font-weight:700;margin-right:.5rem;font-size:.9rem">اسم المنتج</span></div>
@@ -1456,7 +1465,7 @@ function showLabelQr(code){
   document.body.appendChild(box);
 }
 
-function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
+function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${(p.imgs&&p.imgs.length)?'<img class="semimg" data-pimg="'+esc(p.imgs[0])+'" alt="">':esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
 // كل تعديل يدوي على المخزون بيتسجل في سجل الحركة بنفس شكل سطر المرتجع
 async function logStockMove(p, before, after){
   // بنسجّل لكل الحسابات. لو القواعد المنشورة لسه مش سامحة للموظف، الكتابة بترجع مرفوضة
@@ -1489,6 +1498,73 @@ async function setQ(id){
   toast(`✅ تم التحديث إلى ${v} قطعة — الموقع تحدّث فوراً`,'g');
 }
 function pickEm(e,btn){document.querySelectorAll('.ep').forEach(b=>b.classList.remove('on'));btn.classList.add('on');el('nem').value=e;el('pem').textContent=e}
+/* ── صور الصنف: بتتصغّر على الجهاز وبتتحفظ في public/im_… (قراءة عامة) ── */
+const PH_MAX=6, PH_EDGE=1000, PH_Q=0.72, PH_CAP=190000;
+let PH_STATE={}, PH_ORIG={};
+function phKey(pid){ return 'im_'+String(pid)+'_'+Date.now().toString(36)+Math.floor(Math.random()*1e3) }
+function phCompress(file){
+  return new Promise(function(res,rej){
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=function(){
+      try{
+        const w=img.naturalWidth||1, h=img.naturalHeight||1, sc=Math.min(1, PH_EDGE/Math.max(w,h));
+        const c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(w*sc)); c.height=Math.max(1,Math.round(h*sc));
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        const d=c.toDataURL('image/jpeg',PH_Q);
+        URL.revokeObjectURL(url);
+        if(d.length>PH_CAP) return rej(new Error('big'));
+        res(d);
+      }catch(e){ URL.revokeObjectURL(url); rej(e) }
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); rej(new Error('read')) };
+    img.src=url;
+  });
+}
+function phRender(scope){
+  const box=el('ph-'+scope); if(!box) return;
+  const list=PH_STATE[scope]||[];
+  box.innerHTML=list.length
+    ? list.map(function(it,i){ return '<div class="phcell"><img src="'+(it.data||'')+'" alt=""><button type="button" class="phx" onclick="phRemove(\''+scope+'\','+i+')">✕</button></div>' }).join('')
+    : '<div class="phempty">مفيش صور لسه — ضيفي صورة أو أكتر</div>';
+  const cnt=el('ph-cnt-'+scope); if(cnt) cnt.textContent=list.length?('('+list.length+' من '+PH_MAX+')'):'';
+}
+async function phPick(input, scope){
+  const files=Array.prototype.slice.call(input.files||[]);
+  PH_STATE[scope]=PH_STATE[scope]||[];
+  for(const f of files){
+    if((PH_STATE[scope]||[]).length>=PH_MAX){ toast('الحد الأقصى '+PH_MAX+' صور للصنف','r'); break }
+    try{ const d=await phCompress(f); PH_STATE[scope].push({key:'', data:d}) }
+    catch(e){ toast(e&&e.message==='big'?'الصورة كبيرة — جرّبي صورة أصغر':'الصورة دي مش اتحمّلت — جرّبي تانية','r') }
+  }
+  input.value='';
+  phRender(scope);
+}
+function phRemove(scope,i){ (PH_STATE[scope]||[]).splice(i,1); phRender(scope) }
+async function phLoadExisting(scope, pid, keys){
+  PH_ORIG[scope]=(keys||[]).slice();
+  PH_STATE[scope]=[];
+  for(const k of (keys||[])){
+    try{ const v=(await db.ref(`${PUB_ROOT}/${k}`).once('value')).val(); if(v&&v.d) PH_STATE[scope].push({key:k, data:v.d}) }
+    catch(e){}
+  }
+  phRender(scope);
+}
+async function phCommit(scope, pid){
+  const list=PH_STATE[scope]||[], keys=[]; let failed=0;
+  for(const it of list){
+    if(it.key){ keys.push(it.key); continue }
+    try{
+      const k=phKey(pid);
+      await db.ref(`${PUB_ROOT}/${k}`).set({n:'صورة', p:0, d:it.data, pid:String(pid), kind:'img'});
+      keys.push(k);
+    }catch(e){ failed++ }
+  }
+  const orig=PH_ORIG[scope]||[];
+  for(const k of orig){ if(keys.indexOf(k)<0){ try{ await db.ref(`${PUB_ROOT}/${k}`).remove() }catch(e){} } }
+  PH_ORIG[scope]=keys.slice();
+  return {keys:keys, failed:failed};
+}
 async function addProd(){
   const name=el('nn')?.value.trim(),price=parseFloat(el('npr')?.value),qty=parseInt(el('nq')?.value)||0;
   if(!name){toast('أدخل اسم المنتج','r');return}if(!price||price<=0){toast('أدخل سعر صحيح','r');return}
@@ -1503,12 +1579,16 @@ async function addProd(){
   }
   const prod={id:'c'+ts(),code,name,price,alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗',
     sizes:FORM_PICK.add.sizes.join(', '), colors:FORM_PICK.add.colors.join(', ')};
+  const ph=await phCommit('add', prod.id);
+  prod.imgs=ph.keys;
+  if(ph.failed) toast('المنتج بيتحفظ — بس '+ph.failed+' صورة مش اتحمّلت','r');
   await rpush('custom',prod);
   await rset(`stock/${prod.id}`,qty);
   DATA.stock=Object.assign({}, DATA.stock||{}, {[prod.id]:qty});
   syncPublicLabels(prod); syncPublicCatalog(prod);
   FORM_PICK.add.sizes=[]; FORM_PICK.add.colors=[];
   toast(`✅ "${name}" أُضيف للموقع فوراً`,'g');iTab=0;renderStock();
+  setTimeout(function(){ syncPublicCatalog(prod); syncPublicIndex() }, 1800);
 }
 
 // ══════════════════════════════════════════
@@ -1950,7 +2030,18 @@ function pubAvail(q){
 }
 function pubCatRecord(p){
   const q=Number((DATA.stock||{})[p.id])||0;
-  return Object.assign(pubRecord(p), {av:pubAvail(q), b:String(CUR||''), pid:String(p.id), kind:'prod'});
+  return Object.assign(pubRecord(p), {av:pubAvail(q), b:String(CUR||''), pid:String(p.id), kind:'prod',
+    imgs:(Array.isArray(p&&p.imgs)?p.imgs.slice(0,6):[])});
+}
+/* فهرس خفيف للمتجر: الأسماء والأسعار والإتاحة ومفاتيح الصور — من غير الصور نفسها */
+let pubIdxT=null;
+function syncPublicIndex(){
+  clearTimeout(pubIdxT);
+  pubIdxT=setTimeout(async function(){
+    const list={};
+    (allP()||[]).forEach(function(p){ list['p_'+String(p.id)]=pubCatRecord(p) });
+    try{ await db.ref(`${PUB_ROOT}/zz_cat`).set({n:'كتالوج المتجر', p:0, kind:'index', list:list}) }catch(e){}
+  }, 350);
 }
 async function syncPublicCatalog(p){
   if(!p) return 0;
@@ -1959,10 +2050,12 @@ async function syncPublicCatalog(p){
 function refreshPub(id){
   const p=allP().find(function(x){ return String(x.id)===String(id) });
   if(p) syncPublicCatalog(p);
+  syncPublicIndex();
 }
 async function syncPublicAll(){
   const ps=allP()||[];
   for(let i=0;i<ps.length;i++){ await syncPublicCatalog(ps[i]) }
+  syncPublicIndex();
 }
 
 /* ── install ── */
@@ -2182,6 +2275,9 @@ function editProd(id){
     <div class="fg"><label class="fl">🔖 كود الصنف نفسه</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
     <div class="fg"><label class="fl">📏 المقاسات <span class="ps" id="edit-sizes-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-sizes-box"></div></div>
     <div class="fg"><label class="fl">🎨 الألوان <span class="ps" id="edit-colors-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-colors-box"></div></div>
+<div class="fg"><label class="fl">📷 صور القطعة <span class="ps" id="ph-cnt-edit" style="font-size:.7rem"></span></label>
+<input class="fi" type="file" accept="image/*" multiple onchange="phPick(this,'edit')" style="padding:.45rem">
+<div class="phgrid" id="ph-edit"></div></div>
     <div class="fg" style="background:var(--bg);border:1px solid var(--b);border-radius:12px;padding:.6rem">
       <label class="fl">🏷️ ملصق الصنف</label>
       <div id="pe-lbl" style="font-family:monospace;font-size:.8rem;font-weight:700;margin-bottom:.45rem">${labelCodeOf(p) ? 'مربوط بـ ' + esc(labelCodeOf(p)) : 'من غير ملصق'}</div>
@@ -2196,6 +2292,7 @@ function editProd(id){
   </div>`;
   box.addEventListener('click',e=>{ if(e.target===box) closeProdEdit() });
   document.body.appendChild(box);
+  phLoadExisting('edit', p.id, p.imgs||[]);
   FORM_PICK.edit.sizes = sizesOf(p).slice(0, MAX_PICKS);
   FORM_PICK.edit.colors = colorsOf(p).slice(0, MAX_PICKS);
   renderPickBox('edit','sizes'); renderPickBox('edit','colors');
@@ -2244,6 +2341,9 @@ async function saveProdEdit(id){
   const sizes=FORM_PICK.edit.sizes.join(', '), colors=FORM_PICK.edit.colors.join(', ');
   const patch={name,price,cat,code:code||p.code,sizes,colors};
   try{
+    const ph=await phCommit('edit', id);
+    patch.imgs=ph.keys;
+    if(ph.failed) toast('التعديل بيتحفظ — بس '+ph.failed+' صورة مش اتحمّلت','r');
     if(p._key) await db.ref(`${CUR}/custom/${p._key}`).update(patch);
     else {
       await db.ref(`${CUR}/custom/${META_KEY}`).update({name:META_KEY, ['edits/'+id]:patch});
@@ -2253,6 +2353,7 @@ async function saveProdEdit(id){
     toast('✅ اتعدّل','g');
     renderStock();
     syncPublicLabels(Object.assign({}, p, patch)); syncPublicCatalog(Object.assign({}, p, patch));
+    setTimeout(function(){ syncPublicIndex() }, 1800);
   }catch(e){ toast('مش قادر أعدّل الصنف — محتاج صلاحية','r') }
 }
 async function delProd(id){
