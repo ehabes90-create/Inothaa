@@ -821,27 +821,42 @@ function applyConfig(){
 
 /* ── Firebase: نفس قاعدة بيانات لوحة الإدارة ── */
 const firebaseConfig={apiKey:"AIzaSyAb5F56079387_iS5WtnMsJ97NcdkfCqfo",authDomain:"inotha-cc79c.firebaseapp.com",databaseURL:"https://inotha-cc79c-default-rtdb.firebaseio.com",projectId:"inotha-cc79c",storageBucket:"inotha-cc79c.firebasestorage.app",messagingSenderId:"678432411006",appId:"1:678432411006:web:ac0104ed0ed02778bcf72f"};
-let fbReady=false, fbPush=null, fbGet=null;
+let fbReady=false, fbPush=null, fbGet=null, fbWatch=null;
+let AC_INST=null, AC_MOD=null, AC_OK=false;
 async function initFirebase(){
   if(fbReady||fbPush) return;
   try{
     const {initializeApp}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
-    const {getDatabase,ref,push,get}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
+    const {getDatabase,ref,push,get,onValue}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
     const app=initializeApp(firebaseConfig,'shop');
-    /* قاعدة البيانات عليها App Check مفعّل، فمن غير التوكن الطلب بيترفض ويفضل في الطابور.
-       بنستنى التوكن قبل أول قراءة — وبحد أقصى ٨ ثواني عشان ما نعلّقش المتجر لو التوكن مجاش. */
+    /* APPCHECK_BLOCK_START */
+    /* قاعدة البيانات عليها App Check مفعّل: من غير توكن القراءة بترفض، والـSDK بيقفل الصفحة يوم.
+       فبنجهّز التوكن هنا، ومفيش أي قراءة قبل ما يبقى في إيدنا فعلاً. */
     try{
-      const acMod=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js');
-      const ac=acMod.initializeAppCheck(app,{provider:new acMod.ReCaptchaEnterpriseProvider('6Lf1mUcuAAAAAHKWvMf-Q6edmsRFupk_51re8D3L'),isTokenAutoRefreshEnabled:true});
-      const tok=acMod.getToken(ac).then(function(){ return 'token' }).catch(function(){ return 'no-token' });
-      const got=await Promise.race([tok,new Promise(function(r){ setTimeout(function(){ r('cap') },8000) })]);
-      if(got!=='token') console.warn('AppCheck: token not ready in 8s');
+      AC_MOD=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js');
+      AC_INST=AC_MOD.initializeAppCheck(app,{provider:new AC_MOD.ReCaptchaEnterpriseProvider('6Lf1mUcuAAAAAHKWvMf-Q6edmsRFupk_51re8D3L'),isTokenAutoRefreshEnabled:true});
     }catch(e){ console.warn('AppCheck',e); }
+    /* APPCHECK_BLOCK_END */
     const db=getDatabase(app);
     fbPush=(path,val)=>push(ref(db,path),val);
     fbGet=(path)=>get(ref(db,path)).then(function(sn){ return sn.val() });
+    fbWatch=(path,cb)=>onValue(ref(db,path),function(sn){ try{ cb(sn.val()) }catch(e){} });
     fbReady=true;
   }catch(e){ console.warn('Firebase offline',e); }
+}
+
+/* توكن App Check: بنجيبه وبنستنى، وبحد أقصى ٨ ثواني. force=true يعني توكن جديد خالص. */
+async function acToken(force){
+  if(window.__AC_OFF) return true;                 /* نسخة الاختبار على الإيمولاتور */
+  if(!AC_INST || !AC_MOD) return false;
+  try{
+    const got=await Promise.race([
+      AC_MOD.getToken(AC_INST,!!force).then(function(){ return true }).catch(function(){ return false }),
+      new Promise(function(r){ setTimeout(function(){ r(false) },8000) })
+    ]);
+    AC_OK=!!got;
+    return AC_OK;
+  }catch(e){ AC_OK=false; return false }
 }
 /* ── الكتالوج من قاعدة البيانات: public/p_<id> — الاسم والسعر والمقاسات والألوان والإتاحة ── */
 let CATALOG_DB=false, CATALOG_MSG='', PICK={};
@@ -856,17 +871,8 @@ function readWithTimeout(path,ms){
   ]);
 }
 
-/* محاولة واحدة. true يعني الكتالوج بقى على الشاشة. */
-async function catalogueOnce(){
-  if(!fbGet) await initFirebase();
-  if(!fbGet) return false;
-  let list=null;
-  try{ const idx=await readWithTimeout('public/zz_cat',6000); if(idx && idx.list) list=idx.list }catch(e){}
-  if(!list){
-    const all=await readWithTimeout('public',8000);
-    list={};
-    Object.keys(all||{}).forEach(function(k){ const e=all[k]; if(e && e.kind==='prod') list[k]=e });
-  }
+/* تحويل فهرس المتجر لقوائم العرض. true لو فيه قطع فعلاً. */
+function applyCatalogueList(list){
   const ladies=[], abaya=[];
   Object.keys(list||{}).forEach(function(k){
     const e=list[k];
@@ -883,16 +889,45 @@ async function catalogueOnce(){
   return true;
 }
 
+/* محاولة واحدة. true يعني الكتالوج بقى على الشاشة. */
+async function catalogueOnce(forceToken){
+  if(!fbGet) await initFirebase();
+  if(!fbGet) return false;
+  if(!AC_OK){ const t=await acToken(forceToken); if(!t) return false }   /* مفيش قراءة من غير توكن */
+  let list=null;
+  try{ const idx=await readWithTimeout('public/zz_cat',6000); if(idx && idx.list) list=idx.list }catch(e){}
+  if(!list){
+    const all=await readWithTimeout('public',8000);
+    list={};
+    Object.keys(all||{}).forEach(function(k){ const e=all[k]; if(e && e.kind==='prod') list[k]=e });
+  }
+  return applyCatalogueList(list);
+}
+
 /* بتحاول، وبأول فشل بتقولها بصراحة وبتعرض «جرّبي تاني»، وبتفضل تحاول في الخلفية
    كل ٥ ثواني — فأول ما الكتالوج يوصل بيظهر لوحده من غير ما الزبونة تعمل حاجة. */
-async function loadCatalogue(){
+/* المتجر بيسأل على الفهرس كل ٨ ثواني وهو مفتوح — فأي قطعة تتسجل في التطبيق تظهر
+   لوحدها من غير ريفريش، ومن غير ما نعتمد على أي كاش. */
+let CATALOG_POLL=null;
+function startCataloguePoll(){
+  if(CATALOG_POLL) return;
+  CATALOG_POLL=setInterval(async function(){
+    if(CATALOG_BUSY || !fbGet) return;
+    try{
+      const idx=await readWithTimeout('public/zz_cat',6000);
+      if(idx && idx.list && applyCatalogueList(idx.list)) renderHome();
+    }catch(e){}
+  },8000);
+}
+
+async function loadCatalogue(forceToken){
   if(CATALOG_BUSY) return;
   CATALOG_BUSY=true;
   clearTimeout(CATALOG_TIMER);
   let ok=false;
-  try{ ok=await catalogueOnce() }catch(e){ ok=false }
+  try{ ok=await catalogueOnce(forceToken) }catch(e){ ok=false }
   CATALOG_BUSY=false;
-  if(ok){ renderHome(); return }
+  if(ok){ startCataloguePoll(); renderHome(); return }
   if(CATALOG_DB) return;                    /* في كتالوج على الشاشة خلاص — منكسرش اللي ظاهر */
   CATALOG_TRIES++;
   CATALOG_DB=false;
@@ -907,8 +942,8 @@ async function loadCatalogue(){
   renderHome();
 }
 function retryCatalogue(){
-  CATALOG_TRIES=0; CATALOG_FAILED=false; CATALOG_MSG='';
-  renderHome(); loadCatalogue();
+  CATALOG_TRIES=0; CATALOG_FAILED=false; CATALOG_MSG=''; AC_OK=false;
+  renderHome(); loadCatalogue(true);          /* توكن جديد خالص قبل المحاولة */
 }
 
 /* الإتاحة بكلام بس — الرقم نفسه مش بيظهر للزبون */
