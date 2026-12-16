@@ -401,7 +401,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v50</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v51</div>
   </div>
 </div>
 
@@ -1387,6 +1387,12 @@ function renderStock(){
     html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">إضافة منتج جديد</div>
     <div class="fg"><label class="fl">📝 اسم المنتج *</label><input class="fi" id="nn" placeholder="اسم المنتج" oninput="el('pnm').textContent=this.value||'اسم المنتج'"></div>
     <div class="fg"><label class="fl">🏷️ الكود على الملصق (اختياري)</label><input class="fi" id="ncode" placeholder="مثال: ONO-0001" dir="ltr" autocapitalize="characters"></div>
+<div class="fg"><label class="fl">🔗 كود الملصق (QR) — اختياري</label>
+<div class="frow" style="align-items:flex-end">
+<div class="fg" style="margin:0"><input class="fi" id="n-lblcode" placeholder="امسح أو اكتب: ONO-0001" dir="ltr" autocapitalize="characters"></div>
+<div class="fg" style="margin:0;flex:0 0 auto"><button type="button" class="btn btn-out" style="min-height:0;padding:.55rem .7rem" onclick="scanIntoLabel()">📷 مسح</button></div>
+</div>
+<div class="ps" id="n-lblhint" style="margin-top:.25rem">لو سيبتها فاضية، الصنف بيتضاف من غير ملصق.</div></div>
     <div class="frow"><div class="fg"><label class="fl">💰 سعر البيع *</label><input class="fi" type="number" id="npr" placeholder="0"></div><div class="fg"><label class="fl">🔢 الكمية الأولية *</label><input class="fi" type="number" id="nq" placeholder="0"></div></div>
     <div class="fg"><label class="fl">📏 المقاسات <span class="ps" id="add-sizes-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="add-sizes-box"></div></div>
     <div class="fg"><label class="fl">🎨 الألوان <span class="ps" id="add-colors-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="add-colors-box"></div></div>
@@ -1579,6 +1585,7 @@ async function addProd(){
   }
   const prod={id:'c'+ts(),code,name,price,alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗',
     sizes:FORM_PICK.add.sizes.join(', '), colors:FORM_PICK.add.colors.join(', ')};
+  const lbl = normCode(el('n-lblcode')?.value || '');
   const ph=await phCommit('add', prod.id);
   prod.imgs=ph.keys;
   if(ph.failed) toast('المنتج بيتحفظ — بس '+ph.failed+' صورة مش اتحمّلت','r');
@@ -1588,6 +1595,13 @@ async function addProd(){
   syncPublicLabels(prod); syncPublicCatalog(prod);
   FORM_PICK.add.sizes=[]; FORM_PICK.add.colors=[];
   toast(`✅ "${name}" أُضيف للموقع فوراً`,'g');iTab=0;renderStock();
+  if(lbl){
+    try{
+      const rb = await bindLabelObj(prod, lbl);
+      if(rb.ok) toast('✅ «'+name+'» بقى ملصقه '+rb.code,'g');
+      else if(rb.owner) toast('الملصق '+lbl+' مربوط بالفعل بـ «'+rb.owner+'» — الصنف اتضاف من غير ملصق','r');
+    }catch(e){ toast('الصنف اتحفظ — بس الملصق مش اتربط','r') }
+  }
   setTimeout(function(){ syncPublicCatalog(prod); syncPublicIndex() }, 1800);
 }
 
@@ -2242,9 +2256,21 @@ function manualCode(){
   inp.value='';
   onCode(v, true);   // الكتابة اليدوية مقصودة — مش داخلة في قفل الكاميرا
 }
+function scanIntoLabel(){
+  if(!el('n-lblcode')) return;
+  openScan('label');
+}
 function onCode(raw, manual){
   const c=normCode(raw), now=Date.now();
   if(!manual && c===scanLast && now-scanLastAt<1500) return;
+  if(scanMode==='label'){
+    const f=el('n-lblcode');
+    if(f){ f.value=c; }
+    const hint=el('n-lblhint'); if(hint) hint.textContent='الكود: '+c+' — هيتقيد بالصنف لما تحفظ.';
+    scanLast=c; scanLastAt=now;
+    closeScan(); toast('📷 الكود: '+c,'g');
+    return;
+  }
   const hit=resolveScan(raw);
   const p=hit.p;
   if(!p){ scanLast=c; scanLastAt=now; scanMsg('مفيش صنف بالكود: '+raw, true); scanBindOffer(c); return }
@@ -2297,21 +2323,29 @@ function editProd(id){
   FORM_PICK.edit.colors = colorsOf(p).slice(0, MAX_PICKS);
   renderPickBox('edit','sizes'); renderPickBox('edit','colors');
 }
+/* ربط ملصق بصنف — نفس الكتابة (_meta merge) سواء من شيت التعديل أو من نموذج الإضافة */
+async function bindLabelObj(p, codeRaw){
+  const code = normCode(codeRaw || '');
+  if(!p || !code) return {ok:false, empty:!code};
+  const owner = allP().find(x => String(x.id)!==String(p.id) && labelCodeOf(x) === code);
+  if(owner) return {ok:false, owner:owner.name, code:code};
+  const prev = labelCodeOf(p);
+  const patch = { name: META_KEY };
+  if(prev && prev !== code) patch['labelCodes/' + prev] = null;
+  patch['labelCodes/' + code] = { prodId: p.id, name: p.name, ts: ts(), by: (ROLE&&ROLE.name)||'' };
+  await db.ref(`${CUR}/custom/${META_KEY}`).update(patch);
+  if(prev && prev !== code) optimisticMeta('labelCodes', prev, null);
+  optimisticMeta('labelCodes', code, { prodId: p.id, name: p.name });
+  return {ok:true, code:code};
+}
 async function bindLabelTo(prodId){
   const p = allP().find(x=>String(x.id)===String(prodId)); if(!p) return;
   const code = normCode(el('pe-lblcode')?.value || '');
   if(!code){ toast('اكتب كود الملصق الأول','r'); return }
-  const owner = allP().find(x => String(x.id)!==String(p.id) && labelCodeOf(x) === code);
-  if(owner){ toast('الملصق ده مربوط بالفعل بـ «'+owner.name+'» — افصله منها الأول','r'); return }
-  const prev = labelCodeOf(p);
   try{
-    const patch = { name: META_KEY };
-    if(prev && prev !== code) patch['labelCodes/' + prev] = null;
-    patch['labelCodes/' + code] = { prodId: p.id, name: p.name, ts: ts(), by: (ROLE&&ROLE.name)||'' };
-    await db.ref(`${CUR}/custom/${META_KEY}`).update(patch);
-    if(prev && prev !== code) optimisticMeta('labelCodes', prev, null);
-    optimisticMeta('labelCodes', code, { prodId: p.id, name: p.name });
-    closeProdEdit(); toast('✅ «'+p.name+'» بقى ملصقه '+code,'g'); renderStock();
+    const r = await bindLabelObj(p, code);
+    if(!r.ok){ if(r.owner) toast('الملصق ده مربوط بالفعل بـ «'+r.owner+'» — افصله منها الأول','r'); return }
+    closeProdEdit(); toast('✅ «'+p.name+'» بقى ملصقه '+r.code,'g'); renderStock();
   }catch(e){
     const c=(e&&(e.code||e.message))||'';
     toast(/permission|denied/i.test(c) ? 'صلاحية الملصقات محتاجة تفعيل من إعدادات قاعدة البيانات' : ('مش قادر أربط الملصق ('+c+')'),'r');
