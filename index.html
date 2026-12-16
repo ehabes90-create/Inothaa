@@ -532,7 +532,7 @@ function renderHome(){
   el('shero-wrap').innerHTML = `<div class="shero ${L?'shero-l':'shero-a'}"><h1>${L?'أحدث كوليكشن السيدات 👗':'كوليكشن العباية الملكي 🖤'}</h1><p>${L?'فساتين، بلوزات، بناطيل — تشكيلة جديدة':'عبايات فاخرة بتصاميم حصرية وأقمشة راقية'}</p></div>`;
   el('scats').innerHTML = CATALOG_DB ? '' : CATS[SEC].map(c=>`<button class="scat ${CAT===c.n?(L?'onl':'ona'):''}" onclick="CAT='${c.n}';renderHome()">${c.i} ${c.n}</button>`).join('');
   if(!prods.length){
-    el('spgrid').innerHTML = `<div class="empty" style="grid-column:span 2"><div class="eico">🛍️</div><h3>${CATALOG_MSG||'المتجر بيتحدّث دلوقتي'}</h3><p>جرّبي تحديث الصفحة بعد شوية</p></div>`;
+    el('spgrid').innerHTML = `<div class="empty" style="grid-column:span 2"><div class="eico">🛍️</div><h3>${CATALOG_MSG||'المتجر بيتحدّث دلوقتي'}</h3><p>${CATALOG_FAILED?'النت فصل شوية — جرّبي تاني':'جرّبي تاني بعد شوية'}</p>${CATALOG_FAILED?'<button id="cat-retry" onclick="retryCatalogue()" style="margin-top:1rem;padding:.7rem 1.5rem;border-radius:30px;background:linear-gradient(135deg,var(--rose),var(--rose2));color:#fff;font-weight:700;font-size:.82rem">🔄 جرّبي تاني</button>':''}</div>`;
     return;
   }
   let list = (CATALOG_DB || CAT==='الكل') ? prods : prods.filter(p=>p.cat===CAT);
@@ -821,42 +821,62 @@ async function initFirebase(){
 }
 /* ── الكتالوج من قاعدة البيانات: public/p_<id> — الاسم والسعر والمقاسات والألوان والإتاحة ── */
 let CATALOG_DB=false, CATALOG_MSG='', PICK={};
+let CATALOG_BUSY=false, CATALOG_TRIES=0, CATALOG_TIMER=null, CATALOG_FAILED=false;
 function splitCsv(v){ return String(v||'').split(',').map(function(x){ return x.trim() }).filter(Boolean) }
+
+/* محاولة واحدة. true يعني الكتالوج بقى على الشاشة. */
+async function catalogueOnce(){
+  if(!fbGet) await initFirebase();
+  if(!fbGet) return false;
+  let list=null;
+  try{ const idx=await fbGet('public/zz_cat'); if(idx && idx.list) list=idx.list }catch(e){}
+  if(!list){
+    const all=await fbGet('public');
+    list={};
+    Object.keys(all||{}).forEach(function(k){ const e=all[k]; if(e && e.kind==='prod') list[k]=e });
+  }
+  const ladies=[], abaya=[];
+  Object.keys(list||{}).forEach(function(k){
+    const e=list[k];
+    if(!e || !e.n) return;
+    const item={ id:String(e.pid||k), name:String(e.n), price:Number(e.p)||0,
+      sizes:splitCsv(e.s), colors:splitCsv(e.c), ok:e.ok!==false, av:String(e.av||''),
+      imgs:(Array.isArray(e.imgs)?e.imgs.slice(0,6):[]),
+      cat:'', desc:'', emoji:'👗', badge:'', branch:(String(e.b)==='abaya'?'abaya':'ladies') };
+    (item.branch==='abaya'?abaya:ladies).push(item);
+  });
+  if(!ladies.length && !abaya.length) return false;
+  PRODUCTS.ladies=ladies; PRODUCTS.abaya=abaya;
+  CATALOG_DB=true; CATALOG_MSG=''; CATALOG_FAILED=false; CATALOG_TRIES=0;
+  return true;
+}
+
+/* بتحاول كل شوية لحد ما الكتالوج يوصل، وبترسم أول ما يوصل — من غير ما الزبونة تعمل أي حاجة. */
 async function loadCatalogue(){
-  try{
-    if(!fbGet) await initFirebase();
-    if(!fbGet){ CATALOG_MSG='المتجر مش قادر يوصل للكتالوج — جرّبي تحديث الصفحة'; renderHome(); return }
-    let list=null;
-    try{ const idx=await fbGet('public/zz_cat'); if(idx && idx.list) list=idx.list }catch(e){}
-    if(!list){
-      const all=await fbGet('public');
-      list={};
-      Object.keys(all||{}).forEach(function(k){ const e=all[k]; if(e && e.kind==='prod') list[k]=e });
-    }
-    const ladies=[], abaya=[];
-    Object.keys(list||{}).forEach(function(k){
-      const e=list[k];
-      if(!e || !e.n) return;
-      const item={ id:String(e.pid||k), name:String(e.n), price:Number(e.p)||0,
-        sizes:splitCsv(e.s), colors:splitCsv(e.c), ok:e.ok!==false, av:String(e.av||''),
-        imgs:(Array.isArray(e.imgs)?e.imgs.slice(0,6):[]),
-        cat:'', desc:'', emoji:'👗', badge:'', branch:(String(e.b)==='abaya'?'abaya':'ladies') };
-      (item.branch==='abaya'?abaya:ladies).push(item);
-    });
-    if(!ladies.length && !abaya.length){
-      CATALOG_DB=false;
-      PRODUCTS.ladies=[]; PRODUCTS.abaya=[];
-      CATALOG_MSG='المتجر بيتحدّث دلوقتي — جرّبي تاني بعد شوية';
-    } else {
-      PRODUCTS.ladies=ladies; PRODUCTS.abaya=abaya; CATALOG_DB=true; CATALOG_MSG='';
-    }
-  }catch(e){
-    CATALOG_DB=false;
-    PRODUCTS.ladies=[]; PRODUCTS.abaya=[];
-    CATALOG_MSG='المتجر مش قادر يوصل للكتالوج — جرّبي تحديث الصفحة';
+  if(CATALOG_BUSY) return;
+  CATALOG_BUSY=true;
+  clearTimeout(CATALOG_TIMER);
+  let ok=false;
+  try{ ok=await catalogueOnce() }catch(e){ ok=false }
+  CATALOG_BUSY=false;
+  if(ok){ renderHome(); return }
+  if(CATALOG_DB) return;                    /* في كتالوج على الشاشة خلاص — منكسرش اللي ظاهر */
+  CATALOG_TRIES++;
+  CATALOG_DB=false;
+  if(CATALOG_TRIES<10){
+    CATALOG_MSG='المتجر بيتحدّث دلوقتي';
+    CATALOG_TIMER=setTimeout(loadCatalogue,1500);
+  }else{
+    CATALOG_FAILED=true;
+    CATALOG_MSG='مقدرناش نحمّل المتجر دلوقتي';
   }
   renderHome();
 }
+function retryCatalogue(){
+  CATALOG_TRIES=0; CATALOG_FAILED=false; CATALOG_MSG='';
+  renderHome(); loadCatalogue();
+}
+
 /* الإتاحة بكلام بس — الرقم نفسه مش بيظهر للزبون */
 function availLabel(q){
   const n=Number(q);
@@ -904,9 +924,10 @@ window.addEventListener('scroll',()=>{const n=el('mainnav');if(n)n.classList.tog
 document.addEventListener('DOMContentLoaded',()=>{
   applyConfig(); renderPreview(); updateBadge();
   const idle=window.requestIdleCallback||function(f){setTimeout(f,1800)};
-  idle(()=>{ initFirebase().then(flushQueue); });
+  /* الكتالوج بيبدأ التحميل من دلوقتي — عشان لما تدوس على قسم تلاقي القطع جاهزة */
+  idle(()=>{ initFirebase().then(flushQueue).then(()=>loadCatalogue()); });
 });
-window.addEventListener('online',()=>{initFirebase().then(flushQueue)});
+window.addEventListener('online',()=>{initFirebase().then(flushQueue).then(()=>loadCatalogue())});
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ClothingStore","name":"أنوثه","alternateName":"ONOSA","description":"محل ملابس السيدات والبنات وكوليكشن العبايات في ملوي، المنيا","url":"https://ehabes90-create.github.io/Inothaa/","image":"https://ehabes90-create.github.io/Inothaa/og-image.jpg","telephone":"+201000380506","address":{"@type":"PostalAddress","streetAddress":"فانوس مول، شارع العرفاني، أمام شركة we","addressLocality":"ملوي","addressRegion":"المنيا","postalCode":"61631","addressCountry":"EG"},"geo":{"@type":"GeoCoordinates","latitude":27.7358776,"longitude":30.8448233},"hasMap":"https://www.google.com/maps/search/?api=1&query=%D9%85%D8%AD%D9%84%20%D8%A7%D9%86%D9%88%D8%AB%D9%87%20%D9%84%D9%84%D9%85%D9%84%D8%A7%D8%A8%D8%B3%20%D8%A7%D9%84%D9%83%D8%A7%D8%AC%D9%88%D8%A7%D9%84%20%D9%88%20%D8%A7%D9%84%D8%B9%D8%A8%D8%A7%D9%8A%D8%A7%D8%AA&query_place_id=ChIJN7dwPwDXRBQRXlkqSlyRBRQ","openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],"opens":"11:00","closes":"23:30"}],"priceRange":"$$","sameAs":["https://www.facebook.com/share/1GsPQdTJ3S/"]}
