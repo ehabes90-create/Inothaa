@@ -416,7 +416,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v55</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v56</div>
   </div>
 </div>
 
@@ -1788,7 +1788,8 @@ function renderOrders(){
   const scls={pending:'sp',confirmed:'sc2',shipped:'ssh',delivered:'sd',cancelled:'sx'};
   const slbl={pending:'⏳ معلق',confirmed:'✅ مؤكد',shipped:'🚚 شُحن',delivered:'📬 تسلَّم',cancelled:'❌ ملغي'};
   el('obody').innerHTML=!filtered.length?`<div class="empty"><div class="eico">🛒</div><h3>لا توجد طلبات</h3><p>طلبات العملاء ستظهر هنا فوراً عند ورودها</p></div>`
-    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(Array.isArray(o.items)?o.items:[]).map(it=>`${esc((it&&it.emoji)||'')} ${esc((it&&it.name)||'')} × ${esc((it&&it.qty)||'')}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(ordTotal(o))} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div>${ordWarn(o)}${ordNotes(o)}<div style="display:flex;gap:.4rem;align-items:center"><select class="osel" style="flex:1;min-width:0" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select>${(ROLE&&ROLE.role==='owner')?`<button class="ibtn dbtn" data-k="${esc(o._key)}" onclick="delOrder(this.dataset.k)" title="حذف الطلب">🗑️</button>`:''}</div></div>`).join('');
+    :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(Array.isArray(o.items)?o.items:[]).map(it=>`${esc((it&&it.emoji)||'')} ${esc((it&&it.name)||'')} × ${esc((it&&it.qty)||'')}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(ordTotal(o))} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div>
+<div class="ometa">${o.delivery==='pickup'?'🏬 استلام من المحل':(o.delivery==='delivery'?'🚚 توصيل مجاني':'')}</div>${ordWarn(o)}${ordNotes(o)}<div style="display:flex;gap:.4rem;align-items:center"><select class="osel" style="flex:1;min-width:0" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select>${(ROLE&&ROLE.role==='owner')?`<button class="ibtn dbtn" data-k="${esc(o._key)}" onclick="delOrder(this.dataset.k)" title="حذف الطلب">🗑️</button>`:''}</div></div>`).join('');
 }
 async function delOrder(key){
   if(!key) return;
