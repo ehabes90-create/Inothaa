@@ -401,7 +401,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v51</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v52</div>
   </div>
 </div>
 
@@ -1386,7 +1386,7 @@ function renderStock(){
     const cats=CUR==='ladies'?['فساتين','بلوزات','بناطيل','سبور','بنات','إكسسوار']:['عبايات كلاسيك','عبايات مطرزة','عبايات كاجوال','عبايات كيمونو','خمار وطرحة','سيت كامل'];
     html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">إضافة منتج جديد</div>
     <div class="fg"><label class="fl">📝 اسم المنتج *</label><input class="fi" id="nn" placeholder="اسم المنتج" oninput="el('pnm').textContent=this.value||'اسم المنتج'"></div>
-    <div class="fg"><label class="fl">🏷️ الكود على الملصق (اختياري)</label><input class="fi" id="ncode" placeholder="مثال: ONO-0001" dir="ltr" autocapitalize="characters"></div>
+    <div class="fg"><label class="fl">🔖 كود الصنف (اختياري)</label><input class="fi" id="ncode" placeholder="مثال: C001" dir="ltr" autocapitalize="characters"></div>
 <div class="fg"><label class="fl">🔗 كود الملصق (QR) — اختياري</label>
 <div class="frow" style="align-items:flex-end">
 <div class="fg" style="margin:0"><input class="fi" id="n-lblcode" placeholder="امسح أو اكتب: ONO-0001" dir="ltr" autocapitalize="characters"></div>
@@ -2298,7 +2298,7 @@ function editProd(id){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem"><b style="font-size:.95rem">✏️ تعديل الصنف</b><button onclick="closeProdEdit()" style="color:var(--t2);font-size:1.1rem">✕</button></div>
     <div class="fg"><label class="fl">📝 الاسم</label><input class="fi" id="pe-name" value="${esc(p.name)}"></div>
     <div class="frow"><div class="fg"><label class="fl">💰 السعر</label><input class="fi" type="number" id="pe-price" value="${esc(p.price)}"></div><div class="fg"><label class="fl">📂 الفئة</label><select class="fs" id="pe-cat">${CATS.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
-    <div class="fg"><label class="fl">🔖 كود الصنف نفسه</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
+    <div class="fg"><label class="fl">🔖 كود الصنف</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
     <div class="fg"><label class="fl">📏 المقاسات <span class="ps" id="edit-sizes-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-sizes-box"></div></div>
     <div class="fg"><label class="fl">🎨 الألوان <span class="ps" id="edit-colors-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-colors-box"></div></div>
 <div class="fg"><label class="fl">📷 صور القطعة <span class="ps" id="ph-cnt-edit" style="font-size:.7rem"></span></label>
