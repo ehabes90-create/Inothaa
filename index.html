@@ -315,7 +315,7 @@ footer{background:#0E5F4A;border-top:none;padding:2.6rem 1.2rem 5.5rem;text-alig
     <div class="feat-card"><div class="feat-ico">💬</div><div class="feat-title">خدمة مميزة</div><div class="feat-desc">تواصلي معنا على واتساب في أي وقت</div></div>
     <div class="feat-card"><div class="feat-ico">🏪</div><div class="feat-title">فرع واحد بس</div><div class="feat-desc">فانوس مول — شارع العرفاني، أمام شركة we</div></div>
     <div class="feat-card"><div class="feat-ico">💵</div><div class="feat-title">دفع عند الاستلام</div><div class="feat-desc">ادفعي بعد ما تستلمي وتتأكدي من الطلب</div></div>
-    <div class="feat-card"><div class="feat-ico">🚚</div><div class="feat-title">توصيل</div><div class="feat-desc">توصيل داخل ملوي والمنيا</div></div>
+    <div class="feat-card"><div class="feat-ico">🚚</div><div class="feat-title">توصيل</div><div class="feat-desc">توصيل داخل ملوي وقرى ملوي</div></div>
   </div>
 </div>
 
@@ -468,28 +468,10 @@ const SHOP = {
    🛍️  المنتجات والأسعار — الأسعار كلها محتاجة تأكيد من صاحب المحل
    غيّر السعر هنا فقط، وهو بيتحدث في الموقع كله.
    ═══════════════════════════════════════════════════════════════ */
-const PRODUCTS = {
-  ladies: [
-    {id:1,   name:'فستان سهرة كلاسيك',   cat:'فساتين',  price:850,  emoji:'👗', badge:'new',  desc:'فستان سهرة راقٍ بقصة كلاسيكية مميزة'},
-    {id:2,   name:'بلوزة كاجوال مطبوعة', cat:'بلوزات',  price:320,  emoji:'👚', desc:'بلوزة عصرية بأحدث الطبعات والألوان'},
-    {id:3,   name:'فستان ماكسي صيفي',    cat:'فساتين',  price:680,  emoji:'🌸', desc:'فستان ماكسي خفيف ومريح للإطلالة الصيفية'},
-    {id:4,   name:'بنطلون جينز مودرن',   cat:'بناطيل',  price:480,  emoji:'👖', desc:'جينز عصري بقصة مودرن تناسب جميع المقاسات'},
-    {id:5,   name:'تيشيرت أوفر سايز',    cat:'بلوزات',  price:250,  emoji:'👕', badge:'new', desc:'تيشيرت أوفر سايز مريح وأنيق لكل يوم'},
-    {id:6,   name:'فستان بنات مزركش',    cat:'بنات',    price:350,  emoji:'🎀', desc:'فستان بنات بنقوش مزركشة جميلة'},
-    {id:7,   name:'تنورة بلييه ميدي',    cat:'بناطيل',  price:420,  emoji:'💃', desc:'تنورة بلييه أنيقة بطول الميدي'},
-    {id:8,   name:'طقم رياضي سبور',      cat:'سبور',    price:590,  emoji:'🏃', badge:'new', desc:'طقم رياضي مريح عالي الجودة'}
-  ],
-  abaya: [
-    {id:101, name:'عباية خليجية فاخرة',  cat:'كلاسيك',  price:1200, emoji:'🖤', badge:'new', desc:'عباية خليجية فاخرة بتصميم راقٍ وأنيق'},
-    {id:102, name:'عباية كيمونو مطرزة',  cat:'مطرزة',   price:1800, emoji:'✨', badge:'hot', desc:'عباية كيمونو بتطريز فاخر حصري'},
-    {id:103, name:'عباية كاجوال يومية',  cat:'كاجوال',  price:680,  emoji:'👘', desc:'عباية كاجوال مريحة للارتداء اليومي'},
-    {id:104, name:'عباية ساتان ملكي',    cat:'كلاسيك',  price:2400, emoji:'💜', badge:'new', desc:'عباية ساتان ملكية فاخرة بلمسات راقية'},
-    {id:105, name:'سيت عباية وطرحة',     cat:'سيت',     price:950,  emoji:'🧕', desc:'سيت متكامل عباية مع طرحة متناسقة'},
-    {id:106, name:'عباية بيضاء تفصيل',   cat:'كيمونو',  price:1100, emoji:'🤍', badge:'new', desc:'عباية بيضاء بتفصيل أنيق ومميز'},
-    {id:107, name:'خمار جيرسي مطاط',     cat:'خمار',    price:180,  emoji:'🕊️', desc:'خمار جيرسي مريح ومطاط بألوان متعددة'},
-    {id:108, name:'عباية رمضان الملكية', cat:'مطرزة',   price:2100, emoji:'🌙', badge:'hot', desc:'عباية رمضانية ملكية بتطريز ذهبي فاخر'}
-  ]
-};
+/* المتجر بيعرض كتالوج المحل بس — مفيش أصناف تجريبية قبل ما الكتالوج يوصل،
+   عشان محدش يقدر يضيف حاجة مش من بضاعة المحل. */
+const PRODUCTS = { ladies: [], abaya: [] };
+
 const CATS = {
   ladies:[{i:'✨',n:'الكل'},{i:'👗',n:'فساتين'},{i:'👚',n:'بلوزات'},{i:'👖',n:'بناطيل'},{i:'🎀',n:'بنات'},{i:'🏃',n:'سبور'}],
   abaya: [{i:'✨',n:'الكل'},{i:'🖤',n:'كلاسيك'},{i:'✨',n:'مطرزة'},{i:'👘',n:'كاجوال'},{i:'💜',n:'كيمونو'},{i:'🧕',n:'سيت'},{i:'🕊️',n:'خمار'}]
@@ -795,7 +777,7 @@ function renderBranch(){
     </div>
     <div class="br-card">
       <div class="br-name">🛍️ خدماتنا</div>
-      <div class="br-info">✅ دفع عند الاستلام<br>✅ توصيل داخل ملوي والمنيا<br>✅ الاستبدال خلال ٣ أيام<br>✅ تشكيلة جديدة باستمرار</div>
+      <div class="br-info">✅ دفع عند الاستلام<br>✅ توصيل داخل ملوي وقرى ملوي<br>✅ الاستبدال خلال ٣ أيام<br>✅ تشكيلة جديدة باستمرار</div>
     </div>`;
 }
 
