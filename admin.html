@@ -416,7 +416,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v62</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v63</div>
   </div>
 </div>
 
@@ -480,6 +480,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
         <span style="font-size:1.05rem">🔔</span>
         <div class="ndot" id="ndot"></div>
       </div>
+      <a class="switch-branch" id="shop-link" href="https://ehabes90-create.github.io/Inothaa/" target="_blank" rel="noopener" style="display:none;text-decoration:none">🛍️ المتجر</a>
       <button class="switch-branch" id="sw-btn" onclick="switchBranch()">تبديل الفرع</button>
     </div>
   </div>
@@ -1143,6 +1144,7 @@ function enterBranch(br){
   el('branch-sel').style.display='none';
   el('app').style.display='block';
   applyBranding(); attachListeners(); initApp(); applyRole();
+  try{ const sl=el('shop-link'); if(sl) sl.style.display=(ROLE&&ROLE.role==='owner')?'inline-block':'none' }catch(e){}
   if(ROLE.role==='employee') goPage('pg-sales');
 }
 function switchBranch(){el('app').style.display='none';el('branch-sel').style.display='flex';listeners.forEach(off=>off());listeners=[]}
@@ -2085,11 +2087,55 @@ function pubCatRecord(p){
 }
 /* فهرس خفيف للمتجر: الأسماء والأسعار والإتاحة ومفاتيح الصور — من غير الصور نفسها */
 let pubIdxT=null;
+/* الصنف الجاهز اللي جوه التطبيق من الأول (p1..p8 / a1..a8) مش بضاعة حقيقية:
+   مش بيتنشر غير لو المالك عدّله أو حطّله صور. غير كده المتجر بيفضل نضيف. */
+function isBuiltinId(id){
+  const want=String(id);
+  return DEF_PRODS().some(function(p){ return String(p.id)===want });
+}
+function pubReal(p){
+  if(!p) return false;
+  if(!isBuiltinId(p.id)) return true;
+  const ed=(prodEdits()||{})[String(p.id)];
+  const imgs=(Array.isArray(p.imgs)?p.imgs:[]).filter(Boolean);
+  return !!ed || imgs.length>0;
+}
+/* بنشيل القطعة من المتجر بالكامل: سجلها، ملصقها، وصورها */
+async function unpublishProduct(pid){
+  const id=String(pid); if(!id) return 0;
+  let rec=null;
+  try{ rec=(await db.ref(`${PUB_ROOT}/p_${id}`).once('value')).val() }catch(e){}
+  try{
+    for(const k of (rec&&Array.isArray(rec.imgs)?rec.imgs:[])){ if(k){ try{ await db.ref(`${PUB_ROOT}/${k}`).remove() }catch(e){} } }
+    const p=(allP()||[]).find(function(x){ return String(x.id)===id });
+    if(p){ const lc=labelIdOf(p); if(lc){ try{ await db.ref(`${PUB_ROOT}/${lc}`).remove() }catch(e){} } }
+  }catch(e){}
+  try{ await db.ref(`${PUB_ROOT}/p_${id}`).remove(); return 1 }catch(e){ return 0 }
+}
+/* المزامنة بقت بتصلّح مش بتضيف بس: أي قطعة خرجت من قايمة الأصناف بتتشال
+   من الفهرس ومن سجلها ومن ملصقها وصورها. والقسم التاني بيفضل زي ما هو. */
 function syncPublicIndex(){
   clearTimeout(pubIdxT);
   pubIdxT=setTimeout(async function(){
+    let prev={};
+    try{ const v=(await db.ref(`${PUB_ROOT}/zz_cat/list`).once('value')).val(); if(v&&typeof v==='object') prev=v }catch(e){}
+    const mine={};
+    (allP()||[]).forEach(function(p){ if(pubReal(p)) mine['p_'+String(p.id)]=pubCatRecord(p) });
+    /* ١. اللي كان منشور من القسم ده وبقى مش موجود */
+    const gone=[];
+    Object.keys(prev).forEach(function(k){
+      const e=prev[k]||{};
+      if(String(e.b||'')!==String(CUR||'')) return;
+      if(mine[k]) return;
+      gone.push(String(e.pid||String(k).replace(/^p_/,'')));
+    });
+    /* ٢. وأصناف التطبيق الجاهزة اللي مش منشورة دلوقتي (بقايا حذف قديم) */
+    DEF_PRODS().forEach(function(p){ if(!mine['p_'+String(p.id)] && String(p.id)) gone.push(String(p.id)) });
+    for(const g of gone){ await unpublishProduct(g) }
+    /* ٣. القسم التاني بيفضل — بنمزج مش بنستبدل */
     const list={};
-    (allP()||[]).forEach(function(p){ list['p_'+String(p.id)]=pubCatRecord(p) });
+    Object.keys(prev).forEach(function(k){ const e=prev[k]||{}; if(String(e.b||'')!==String(CUR||'')) list[k]=e });
+    Object.keys(mine).forEach(function(k){ list[k]=mine[k] });
     try{ await db.ref(`${PUB_ROOT}/zz_cat`).set({n:'كتالوج المتجر', p:0, kind:'index', list:list}) }catch(e){}
   }, 350);
 }
@@ -2103,7 +2149,7 @@ function refreshPub(id){
   syncPublicIndex();
 }
 async function syncPublicAll(){
-  const ps=allP()||[];
+  const ps=(allP()||[]).filter(pubReal);
   for(let i=0;i<ps.length;i++){ await syncPublicCatalog(ps[i]) }
   syncPublicIndex();
 }
@@ -2482,6 +2528,9 @@ async function delProd(id){
     closeProdEdit();
     toast('🗑️ اتشال من القائمة','r');
     renderStock();
+    /* وبيتشال من المتجر على طول: سجله وملصقه وصوره والفهرس */
+    try{ await unpublishProduct(id) }catch(e){}
+    syncPublicIndex();
   }catch(e){ toast('مش قادر أشيل الصنف — محتاج صلاحية','r') }
 }
 
