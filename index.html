@@ -551,6 +551,10 @@ function renderHome(){
   const L=isL(), prods=PRODUCTS[SEC]||[], cart=getCart(), wish=getWish();
   el('shero-wrap').innerHTML = `<div class="shero ${L?'shero-l':'shero-a'}"><h1>${L?'أحدث كوليكشن السيدات 👗':'كوليكشن العباية الملكي 🖤'}</h1><p>${L?'فساتين، بلوزات، بناطيل — تشكيلة جديدة':'عبايات فاخرة بتصاميم حصرية وأقمشة راقية'}</p></div>`;
   el('scats').innerHTML = CATALOG_DB ? '' : CATS[SEC].map(c=>`<button class="scat ${CAT===c.n?(L?'onl':'ona'):''}" onclick="CAT='${c.n}';renderHome()">${c.i} ${c.n}</button>`).join('');
+  if(!prods.length && CATALOG_DB){
+    el('spgrid').innerHTML = `<div class="empty" style="grid-column:span 2"><div class="eico">🛍️</div><h3>مفيش قطع معروضة دلوقتي</h3><p>القطع بتظهر هنا أول ما تتسجّل في التطبيق</p></div>`;
+    return;
+  }
   if(!prods.length){
     el('spgrid').innerHTML = `<div class="empty" style="grid-column:span 2"><div class="eico">🛍️</div><h3>${CATALOG_MSG||'المتجر بيتحدّث دلوقتي'}</h3><p>${CATALOG_FAILED?'النت فصل شوية — جرّبي تاني':'جرّبي تاني بعد شوية'}</p>${CATALOG_FAILED?'<button id="cat-retry" onclick="retryCatalogue()" style="margin-top:1rem;padding:.7rem 1.5rem;border-radius:30px;background:linear-gradient(135deg,var(--rose),var(--rose2));color:#fff;font-weight:700;font-size:.82rem">🔄 جرّبي تاني</button>':''}</div>`;
     return;
@@ -859,7 +863,7 @@ async function acToken(force){
   }catch(e){ AC_OK=false; return false }
 }
 /* ── الكتالوج من قاعدة البيانات: public/p_<id> — الاسم والسعر والمقاسات والألوان والإتاحة ── */
-let CATALOG_DB=false, CATALOG_MSG='', PICK={};
+let CATALOG_DB=false, CATALOG_MSG='', CATALOG_EMPTY=false, PICK={};
 let CATALOG_BUSY=false, CATALOG_TRIES=0, CATALOG_TIMER=null, CATALOG_FAILED=false;
 function splitCsv(v){ return String(v||'').split(',').map(function(x){ return x.trim() }).filter(Boolean) }
 
@@ -872,7 +876,7 @@ function readWithTimeout(path,ms){
 }
 
 /* تحويل فهرس المتجر لقوائم العرض. true لو فيه قطع فعلاً. */
-function applyCatalogueList(list){
+function applyCatalogueList(list,allowEmpty){
   const ladies=[], abaya=[];
   Object.keys(list||{}).forEach(function(k){
     const e=list[k];
@@ -883,25 +887,38 @@ function applyCatalogueList(list){
       cat:'', desc:'', emoji:'👗', badge:'', branch:(String(e.b)==='abaya'?'abaya':'ladies') };
     (item.branch==='abaya'?abaya:ladies).push(item);
   });
-  if(!ladies.length && !abaya.length) return false;
+  if(!ladies.length && !abaya.length && !allowEmpty) return false;
   PRODUCTS.ladies=ladies; PRODUCTS.abaya=abaya;
   CATALOG_DB=true; CATALOG_MSG=''; CATALOG_FAILED=false; CATALOG_TRIES=0;
+  CATALOG_EMPTY=(!ladies.length && !abaya.length);
   return true;
 }
 
 /* محاولة واحدة. true يعني الكتالوج بقى على الشاشة. */
+/* قراءة الفهرس: فيه قطع، أو موجود وفاضي (دي إجابة)، أو فشل (null) */
+async function readCatalogueRaw(){
+  try{
+    const idx=await readWithTimeout('public/zz_cat',6000);
+    if(idx && idx.list) return idx.list;
+    if(idx && typeof idx==='object') return {};      /* الفهرس موجود وفاضي — مفيش قطع منشورة */
+    const all=await readWithTimeout('public',8000);
+    const list={};
+    Object.keys(all||{}).forEach(function(k){ const e=all[k]; if(e && e.kind==='prod') list[k]=e });
+    return list;
+  }catch(e){ return null }
+}
+/* القراءة مش مربوطة بالتوكن: قاعدة البيانات على المراقبة مش الفرض.
+   بنقرا الأول، ولو الرفض كان من App Check بنجيب توكن ونحاول تاني مرة واحدة. */
 async function catalogueOnce(forceToken){
   if(!fbGet) await initFirebase();
   if(!fbGet) return false;
-  if(!AC_OK){ const t=await acToken(forceToken); if(!t) return false }   /* مفيش قراءة من غير توكن */
-  let list=null;
-  try{ const idx=await readWithTimeout('public/zz_cat',6000); if(idx && idx.list) list=idx.list }catch(e){}
-  if(!list){
-    const all=await readWithTimeout('public',8000);
-    list={};
-    Object.keys(all||{}).forEach(function(k){ const e=all[k]; if(e && e.kind==='prod') list[k]=e });
+  let list=await readCatalogueRaw();
+  if(list===null){
+    const t=await acToken(forceToken);
+    if(t) list=await readCatalogueRaw();
   }
-  return applyCatalogueList(list);
+  if(list===null) return false;
+  return applyCatalogueList(list,true);
 }
 
 /* بتحاول، وبأول فشل بتقولها بصراحة وبتعرض «جرّبي تاني»، وبتفضل تحاول في الخلفية
@@ -915,7 +932,7 @@ function startCataloguePoll(){
     if(CATALOG_BUSY || !fbGet) return;
     try{
       const idx=await readWithTimeout('public/zz_cat',6000);
-      if(idx && idx.list && applyCatalogueList(idx.list)) renderHome();
+      if(idx && typeof idx==='object' && applyCatalogueList(idx.list||{},true)) renderHome();
     }catch(e){}
   },8000);
 }
