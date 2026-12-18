@@ -47,6 +47,11 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .lsub{text-align:center;color:var(--t2);font-size:.82rem;margin:.35rem 0 1.8rem}
 .li{width:100%;padding:.85rem 1rem;background:var(--field);border:1.5px solid var(--b2);border-radius:var(--r2);color:var(--t1);font-size:.95rem;outline:none;margin-bottom:.9rem;transition:border-color .2s,box-shadow .2s}
 .li:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-t)}
+/* 👁 زر إظهار كلمة السر — بيغيّر نوع الحقل بس، مفيش تسجيل ولا تخزين */
+.pw{position:relative;display:block}
+.pw>input{padding-left:2.75rem}
+.pw-eye{position:absolute;left:.3rem;top:50%;transform:translateY(-50%);width:2.3rem;height:2.3rem;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:9px;font-size:1.05rem;line-height:1;color:var(--t2);cursor:pointer;padding:0;-webkit-appearance:none;appearance:none}
+.pw-eye:active{background:rgba(27,38,34,.09)}
 .lbtn{width:100%;padding:.95rem;background:var(--primary);color:var(--on-primary);border-radius:var(--r2);font-size:1rem;font-weight:700;transition:background .2s}
 .lbtn:active{background:var(--primary-d)}
 .lerr{color:var(--red);font-size:.8rem;text-align:center;margin-top:.6rem;display:none}
@@ -419,7 +424,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v68</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v69</div>
   </div>
 </div>
 
@@ -1030,6 +1035,33 @@ let FB_CONNECTED = false;
 // ══════════════════════════════════════════
 let CUR = 'ladies';
 const el = id => document.getElementById(id);
+/* 👁 زر إظهار كلمة السر: بيغيّر نوع الحقل بين password و text وبس.
+   مفيش أي تغيير في طريقة إرسال كلمة السر، ومفيش تسجيل ولا تخزين لأي قيمة. */
+function pwEyes(){
+  document.querySelectorAll('input[type="password"]:not([data-pweye])').forEach(function(inp){
+    try{
+      const w = document.createElement('div'); w.className = 'pw';
+      inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+      inp.setAttribute('data-pweye', '1');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pw-eye'; b.textContent = '👁';
+      b.setAttribute('aria-label', 'إظهار كلمة السر'); b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        const wasFocused = document.activeElement === inp;
+        let s = null, e2 = null;
+        try{ s = inp.selectionStart; e2 = inp.selectionEnd }catch(_){}
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        b.textContent = show ? '🙈' : '👁';
+        b.setAttribute('aria-pressed', show ? 'true' : 'false');
+        b.setAttribute('aria-label', show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر');
+        if(wasFocused){ try{ inp.focus({preventScroll:true}); if(s !== null) inp.setSelectionRange(s, e2) }catch(_){} }
+      });
+      w.appendChild(b);
+    }catch(e){}
+  });
+}
 const fmt = n => Math.round(n||0).toLocaleString('ar-EG');
 const dStr = (d=new Date()) => d.toLocaleDateString('ar-EG');
 const ts = () => Date.now();
@@ -3340,6 +3372,9 @@ function shareLabelsPdf(){
     saveFileIosAware(blob, name, 'ملف الملصقات جاهز — اختار «حفظ في الملفات» وبعدين اطبعه');
   }catch(e){ toast('مش قادر أعمل ملف الملصقات','r') }
 }
+
+/* 👁 أزرار إظهار كلمة السر — بتتظبط مرة واحدة بعد ما الصفحة تتحمّل */
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pwEyes); else pwEyes();
 
 </script>
 </body>
