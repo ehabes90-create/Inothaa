@@ -416,7 +416,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v64</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v65</div>
   </div>
 </div>
 
@@ -1249,7 +1249,7 @@ function renderDash(){
   el('d-orders').innerHTML=!pend.length?`<div class="al alg"><div class="aic">✅</div><div class="atx"><strong>لا توجد طلبات معلقة</strong></div></div>`
     :pend.map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill sp">⏳ معلق</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <span dir="ltr" style="unicode-bidi:isolate">${esc(o.phone)}</span><br>${esc(o.dateStr)} | 💰 ${fmt(ordTotal(o))} ج</div><div style="display:flex;gap:.42rem"><button class="btn btn-green btn-sm" data-k="${esc(o._key)}" onclick="updOrd(this.dataset.k,'confirmed')">✅ تأكيد</button><button class="btn btn-red btn-sm" data-k="${esc(o._key)}" onclick="updOrd(this.dataset.k,'cancelled')">❌ إلغاء</button></div></div>`).join('');
   const low=prods.filter(p=>(stock[p.id]||0)<=20).sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).slice(0,3);
-  el('d-low').innerHTML=!low.length?'':low.map(p=>{const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div></div></div></div>`}).join('');
+  el('d-low').innerHTML=!low.length?'':low.map(p=>{const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}"><div class="scr"><div class="sem">${esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${Number(p.price)>0?fmt(p.price)+' ج':'<b style="color:#B3261E">مسودة — من غير سعر بيع</b>'}${(ROLE&&ROLE.role==='owner'&&Number(p.cost)>0)?` · شراء ${fmt(p.cost)} ج${Number(p.price)>0?` · مكسب ${fmt(p.price-p.cost)} ج`:''}`:''} · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div></div></div></div>`}).join('');
   checkNotifs();
 }
 
@@ -1424,7 +1424,9 @@ function renderStock(){
 <div class="fg" style="margin:0;flex:0 0 auto"><button type="button" class="btn btn-out" style="min-height:0;padding:.55rem .7rem" onclick="scanIntoLabel()">📷 مسح</button></div>
 </div>
 <div class="ps" id="n-lblhint" style="margin-top:.25rem">لو سيبتها فاضية، الصنف بيتضاف من غير ملصق.</div></div>
-    <div class="frow"><div class="fg"><label class="fl">💰 سعر البيع *</label><input class="fi" type="number" id="npr" placeholder="0"></div><div class="fg"><label class="fl">🔢 الكمية الأولية *</label><input class="fi" type="number" id="nq" placeholder="0"></div></div>
+    <div class="frow"><div class="fg"><label class="fl">💰 سعر البيع</label><input class="fi" type="number" id="npr" placeholder="سيبه فاضي لو لسه"></div><div class="fg"><label class="fl">🧾 سعر الشراء (اختياري)</label><input class="fi" type="number" id="ncost" placeholder="0"></div></div>
+    <div class="fg"><label class="fl">🔢 الكمية الأولية *</label><input class="fi" type="number" id="nq" placeholder="0"></div>
+    <div class="ps" style="margin:-.25rem 0 .85rem">سعر الشراء بيتحفظ للمالك بس — مش بيظهر للزبونة في أي مكان. ولو سيبت سعر البيع فاضي، الصنف بيتحفظ كمسودة جوه التطبيق ومش بيظهر في المتجر غير لما تكتب سعر البيع.</div>
     <div class="fg"><label class="fl">📏 المقاسات <span class="ps" id="add-sizes-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="add-sizes-box"></div></div>
     <div class="fg"><label class="fl">🎨 الألوان <span class="ps" id="add-colors-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="add-colors-box"></div></div>
 <div class="fg"><label class="fl">📷 صور القطعة <span class="ps" id="ph-cnt-add" style="font-size:.7rem"></span></label>
@@ -1502,7 +1504,7 @@ function showLabelQr(code){
   document.body.appendChild(box);
 }
 
-function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${(p.imgs&&p.imgs.length)?'<img class="semimg" data-pimg="'+esc(p.imgs[0])+'" alt="">':esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${fmt(p.price)} ج · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
+function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${(p.imgs&&p.imgs.length)?'<img class="semimg" data-pimg="'+esc(p.imgs[0])+'" alt="">':esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${Number(p.price)>0?fmt(p.price)+' ج':'<b style="color:#B3261E">مسودة — من غير سعر بيع</b>'}${(ROLE&&ROLE.role==='owner'&&Number(p.cost)>0)?` · شراء ${fmt(p.cost)} ج${Number(p.price)>0?` · مكسب ${fmt(p.price-p.cost)} ج`:''}`:''} · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
 // كل تعديل يدوي على المخزون بيتسجل في سجل الحركة بنفس شكل سطر المرتجع
 async function logStockMove(p, before, after){
   // بنسجّل لكل الحسابات. لو القواعد المنشورة لسه مش سامحة للموظف، الكتابة بترجع مرفوضة
@@ -1603,8 +1605,9 @@ async function phCommit(scope, pid){
   return {keys:keys, failed:failed};
 }
 async function addProd(){
-  const name=el('nn')?.value.trim(),price=parseFloat(el('npr')?.value),qty=parseInt(el('nq')?.value)||0;
-  if(!name){toast('أدخل اسم المنتج','r');return}if(!price||price<=0){toast('أدخل سعر صحيح','r');return}
+  const name=el('nn')?.value.trim(),price=parseFloat(el('npr')?.value),cost=parseFloat(el('ncost')?.value),qty=parseInt(el('nq')?.value)||0;
+  if(!name){toast('أدخل اسم المنتج','r');return}
+  if(el('npr')?.value && (!price||price<=0)){toast('سعر البيع مش صح','r');return}
   const used=(DATA.custom||[]).map(p=>p.code).filter(Boolean);
   let n=used.length+1, code;
   do{ code='C'+String(n).padStart(3,'0'); n++ }while(used.includes(code));
@@ -1614,7 +1617,7 @@ async function addProd(){
     if(clash){ toast('الكود ده مستخدم بالفعل على «'+clash.name+'»','r'); return }
     code=wanted;
   }
-  const prod={id:'c'+ts(),code,name,price,alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗',
+  const prod={id:'c'+ts(),code,name,price:(price>0?price:0),cost:(cost>0?cost:0),alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗',
     sizes:FORM_PICK.add.sizes.join(', '), colors:FORM_PICK.add.colors.join(', ')};
   const lbl = normCode(el('n-lblcode')?.value || '');
   const ph=await phCommit('add', prod.id);
@@ -1623,9 +1626,9 @@ async function addProd(){
   await rpush('custom',prod);
   await rset(`stock/${prod.id}`,qty);
   DATA.stock=Object.assign({}, DATA.stock||{}, {[prod.id]:qty});
-  syncPublicLabels(prod); syncPublicCatalog(prod);
+  if(prod.price>0){ syncPublicLabels(prod); syncPublicCatalog(prod) }
   FORM_PICK.add.sizes=[]; FORM_PICK.add.colors=[];
-  toast(`✅ "${name}" أُضيف للموقع فوراً`,'g');iTab=0;renderStock();
+  toast(prod.price>0 ? `✅ "${name}" أُضيف للموقع فوراً` : `📝 "${name}" اتحفظ كمسودة — هيظهر في المتجر أول ما تكتب سعر البيع`,'g');iTab=0;renderStock();
   if(lbl){
     try{
       const rb = await bindLabelObj(prod, lbl);
@@ -2067,6 +2070,7 @@ function pubRecord(p){
 }
 async function syncPublicLabels(p){
   if(!p) return 0;
+  if(!pubReal(p)){ try{ await unpublishProduct(p.id) }catch(e){} return 0 }
   try{ await db.ref(`${PUB_ROOT}/${labelIdOf(p)}`).set(pubRecord(p)); return 1 }catch(e){ return 0 }
 }
 /* كتالوج المتجر: public/p_<id> — الاسم والسعر والمقاسات والألوان والإتاحة والكمية بس.
@@ -2095,6 +2099,8 @@ function isBuiltinId(id){
 }
 function pubReal(p){
   if(!p) return false;
+  /* من غير سعر بيع = مسودة: بتتحفظ جوه التطبيق ومش بتتنشر للمتجر */
+  if(!(Number(p.price)>0)) return false;
   if(!isBuiltinId(p.id)) return true;
   const ed=(prodEdits()||{})[String(p.id)];
   const imgs=(Array.isArray(p.imgs)?p.imgs:[]).filter(Boolean);
@@ -2141,6 +2147,7 @@ function syncPublicIndex(){
 }
 async function syncPublicCatalog(p){
   if(!p) return 0;
+  if(!pubReal(p)){ try{ await unpublishProduct(p.id) }catch(e){} return 0 }
   try{ await db.ref(`${PUB_ROOT}/${PUB_CAT}${String(p.id)}`).set(pubCatRecord(p)); return 1 }catch(e){ return 0 }
 }
 function refreshPub(id){
@@ -2422,7 +2429,9 @@ function editProd(id){
   box.innerHTML=`<div style="background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:1.1rem;padding-bottom:calc(1.1rem + env(safe-area-inset-bottom));max-height:88vh;overflow:auto">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem"><b style="font-size:.95rem">✏️ تعديل الصنف</b><button onclick="closeProdEdit()" style="color:var(--t2);font-size:1.1rem">✕</button></div>
     <div class="fg"><label class="fl">📝 الاسم</label><input class="fi" id="pe-name" value="${esc(p.name)}"></div>
-    <div class="frow"><div class="fg"><label class="fl">💰 السعر</label><input class="fi" type="number" id="pe-price" value="${esc(p.price)}"></div><div class="fg"><label class="fl">📂 الفئة</label><select class="fs" id="pe-cat">${CATS.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></div></div>
+    <div class="frow"><div class="fg"><label class="fl">💰 سعر البيع</label><input class="fi" type="number" id="pe-price" value="${Number(p.price)>0?esc(p.price):''}" placeholder="فاضي = مسودة"></div><div class="fg"><label class="fl">🧾 سعر الشراء</label><input class="fi" type="number" id="pe-cost" value="${Number(p.cost)>0?esc(p.cost):''}" placeholder="0"></div></div>
+    <div class="ps" id="pe-draft" style="margin:-.25rem 0 .7rem;${Number(p.price)>0?'display:none':''}">📝 مسودة — من غير سعر بيع، مش ظاهرة في المتجر.</div>
+    <div class="fg"><label class="fl">📂 الفئة</label><select class="fs" id="pe-cat">${CATS.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
     <div class="fg"><label class="fl">🔖 كود الصنف</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
     <div class="fg"><label class="fl">📏 المقاسات <span class="ps" id="edit-sizes-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-sizes-box"></div></div>
     <div class="fg"><label class="fl">🎨 الألوان <span class="ps" id="edit-colors-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-colors-box"></div></div>
@@ -2493,12 +2502,12 @@ async function unbindLabel(prodId, code){
 
 async function saveProdEdit(id){
   const p = allP().find(x=>String(x.id)===String(id)); if(!p) return;
-  const name=(el('pe-name')?.value||'').trim(), price=parseFloat(el('pe-price')?.value), cat=el('pe-cat')?.value||p.cat, code=normCode(el('pe-code')?.value||'');
+  const name=(el('pe-name')?.value||'').trim(), price=parseFloat(el('pe-price')?.value), cost=parseFloat(el('pe-cost')?.value), cat=el('pe-cat')?.value||p.cat, code=normCode(el('pe-code')?.value||'');
   if(!name){ toast('الاسم مطلوب','r'); return }
-  if(!price||price<=0){ toast('السعر مش صح','r'); return }
+  if(el('pe-price')?.value && (!price||price<=0)){ toast('سعر البيع مش صح','r'); return }
   if(code && allP().some(x=>String(x.id)!==String(id) && normCode(x.code)===code)){ toast('الكود ده مستخدم على صنف تاني','r'); return }
   const sizes=FORM_PICK.edit.sizes.join(', '), colors=FORM_PICK.edit.colors.join(', ');
-  const patch={name,price,cat,code:code||p.code,sizes,colors};
+  const patch={name,price:(price>0?price:0),cost:(cost>0?cost:0),cat,code:code||p.code,sizes,colors};
   try{
     const ph=await phCommit('edit', id);
     patch.imgs=ph.keys;
@@ -2509,7 +2518,7 @@ async function saveProdEdit(id){
       optimisticMeta('edits', id, patch);
     }
     closeProdEdit();
-    toast('✅ اتعدّل','g');
+    toast(patch.price>0 ? '✅ اتعدّل' : '📝 اتحفظ كمسودة — مش هيظهر في المتجر غير لما تكتب سعر البيع','g');
     renderStock();
     syncPublicLabels(Object.assign({}, p, patch)); syncPublicCatalog(Object.assign({}, p, patch));
     setTimeout(function(){ syncPublicIndex() }, 1800);
@@ -3102,8 +3111,8 @@ function backupCSV(){
   push('نسخة احتياطية — أنوثه','القسم: '+B,'التاريخ: '+dStr());
   sec('المبيعات'); push('التاريخ','الوصف','النوع','طريقة الدفع','الكمية','السعر','الإجمالي','العميل','ملاحظات');
   (DATA.sales||[]).forEach(s=>push(s.dateStr,s.desc,s.type==='cash'?'مدفوع':s.type==='credit'?'آجل':'مرتجع',s.type==='credit'?'':payLabel(s.pay),s.qty,s.price,s.amount,s.client||'',s.note||''));
-  sec('المخزون'); push('الكود','الصنف','الفئة','السعر','الكمية المتاحة');
-  allP().forEach(p=>push(codeOf(p),p.name,p.cat,p.price,(DATA.stock||{})[p.id]||0));
+  sec('المخزون'); push('الكود','الصنف','الفئة','سعر البيع','سعر الشراء','المكسب','الكمية المتاحة');
+  allP().forEach(p=>push(codeOf(p),p.name,p.cat,(Number(p.price)>0?p.price:''),(Number(p.cost)>0?p.cost:''),((Number(p.price)>0&&Number(p.cost)>0)?(p.price-p.cost):''),(DATA.stock||{})[p.id]||0));
   sec('الحسابات — قيود'); push('التاريخ','الوصف','النوع','المبلغ');
   (DATA.txns||[]).forEach(t=>push(t.dateStr,t.desc,t.type==='income'?'دخل':'مصروف',t.amount));
   sec('الحسابات — الآجل'); push('العميل','الإجمالي','المدفوع','المتبقي','آخر تحديث');
