@@ -419,7 +419,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v67</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v68</div>
   </div>
 </div>
 
@@ -546,7 +546,7 @@ button.lblrow:active{opacity:.7}
 
   <div class="page" id="pg-staff">
     <div class="pt">👥 الموظفين والحسابات</div>
-    <div class="ps">١٢ حساب موظف: يبيعوا ويعدّلوا المخزون بس. المالك بيتعمل واحد واحد من «إضافة حساب».</div>
+    <div class="ps">١٣ حساب: ٣ ملاك و١٠ موظفين. الموظف يبيع ويعدّل المخزون بس. وتقدر تعمل حساب واحد لوحده من «إضافة حساب».</div>
     <button class="addbtn" id="staff-add-btn" onclick="toggleStaffForm()">➕ إضافة حساب</button>
     <div class="card" id="staff-form" style="display:none">
       <div class="ctitle">➕ إضافة حساب</div>
@@ -563,8 +563,8 @@ button.lblrow:active{opacity:.7}
     </div>
     <div class="card" style="margin-top:.7rem">
       <div class="ctitle">⚡ إنشاء كل الحسابات</div>
-      <div class="ps" style="margin-bottom:.6rem">١٢ موظف بضغطة واحدة، كل حساب بكلمة سر لوحده.</div>
-      <button class="btn btn-gold" id="bulk-btn" onclick="bulkCreate()">⚡ إنشاء كل الحسابات (١٢)</button>
+      <div class="ps" style="margin-bottom:.6rem">٣ ملاك و١٠ موظفين بضغطة واحدة، كل حساب باسم دخول وكلمة سر لوحده. لو اسم الدخول محجوز من قبل بيتاخد اللي بعده (ahmed-2) — والقايمة اللي بتظهر هي اللي بتدخل بيها.</div>
+      <button class="btn btn-gold" id="bulk-btn" onclick="bulkCreate()">⚡ إنشاء كل الحسابات (١٣)</button>
       <div id="bulk-prog" class="ps" style="margin-top:.5rem"></div>
       <div id="bulk-out"></div>
     </div>
@@ -620,9 +620,9 @@ button.lblrow:active{opacity:.7}
       </div>
     </div>
     <div class="card" style="margin-top:.7rem" data-owner-only>
-      <div class="ctitle">🧹 مسح قائمة الحسابات</div>
-      <div class="ps" style="margin-bottom:.6rem">بيمسح كل صلاحيات الحسابات من قاعدة البيانات. الحسابات نفسها مش بتتمسح، بس مش هتعدل تدخل التطبيق لحد ما تعمل «إنشاء كل الحسابات» تاني.</div>
-      <button class="btn btn-red" onclick="wipeRoles()">🗑️ مسح قائمة الحسابات</button>
+      <div class="ctitle">🗑️ مسح كل الحسابات</div>
+      <div class="ps" style="margin-bottom:.6rem">بيمسح كل سجلات الحسابات من قاعدة البيانات. أي حد داخل دلوقتي — مالك أو موظف — مش هيعرف يدخل تاني، حتى لو معاه اسم الدخول وكلمة السر، لأنه مش هيبقى ليه صلاحية. الحسابات اللي في Firebase نفسها مش بتتمسح (مش قادرين نمسحها من المتصفح) بس بتبقى من غير صلاحية، يعني ميتة. بعد المسح اعمل «إنشاء كل الحسابات» وهتطلع لك ١٣ حساب جديد.</div>
+      <button class="btn btn-red" onclick="wipeRoles()">🗑️ مسح كل الحسابات</button>
     </div>
     <div class="card" style="margin-top:.7rem">
       <div class="ctitle">تغيير كلمة المرور</div>
