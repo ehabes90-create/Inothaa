@@ -291,6 +291,9 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 #scan-video{width:100%;height:100%;object-fit:cover}
 #scan-ov .frame{position:absolute;inset:14%;border:3px solid var(--primary,#0E5F4A);border-radius:14px;pointer-events:none}
 #pg-stock .lblrow{display:flex;align-items:center;gap:.4rem;margin-top:.35rem}
+button.lblrow{width:100%;text-align:right;background:transparent;border:0;padding:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.lblrow.nolbl{border:1px dashed var(--b,#E4DCCC);border-radius:10px;padding:.35rem .45rem;justify-content:center;opacity:1;color:var(--t2)}
+button.lblrow:active{opacity:.7}
 #pg-stock .lblrow.nolbl{font-size:.7rem;color:var(--t2);opacity:.8}
 #pg-stock .lblcode{font-family:monospace;font-size:.72rem;font-weight:700;background:var(--primary-t,#E2EFE9);color:var(--primary,#0E5F4A);border-radius:8px;padding:.15rem .4rem;direction:ltr}
 #pg-stock .lblqr{background:#fff;border:1px solid var(--b,#E4DCCC);border-radius:8px;padding:2px;width:74px;height:74px;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -416,7 +419,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v65</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v66</div>
   </div>
 </div>
 
@@ -1435,7 +1438,10 @@ function renderStock(){
     <div class="frow"><div class="fg"><label class="fl">⚠️ حد التنبيه</label><input class="fi" type="number" id="na" value="5"></div><div class="fg"><label class="fl">📂 الفئة *</label><select class="fs" id="ncat">${cats.map(c=>`<option>${c}</option>`).join('')}</select></div></div>
     <div class="fg"><label class="fl">🎨 أيقونة</label><div class="epick" id="epick">${['👗','👚','👖','🎀','🖤','✨','🌸','👘','🧕','💜','🤍','🌙','💃','👕','🕊️','💎','🌺','🏃'].map((e,i)=>`<button class="ep ${i===0?'on':''}" onclick="pickEm('${e}',this)">${e}</button>`).join('')}</div><input type="hidden" id="nem" value="👗"></div>
     <div style="background:var(--bg);border:1px solid var(--b);border-radius:var(--r2);padding:.68rem;text-align:center;margin-bottom:.82rem"><span id="pem" style="font-size:1.75rem">👗</span><span id="pnm" style="font-weight:700;margin-right:.5rem;font-size:.9rem">اسم المنتج</span></div>
-    <button class="btn btn-gold" onclick="addProd()">💾 حفظ وإضافة للموقع</button></div>`;
+    <div style="position:sticky;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--b);padding:.6rem 0 calc(.35rem + env(safe-area-inset-bottom));margin-top:.2rem;display:flex;gap:.5rem;align-items:stretch">
+      <button class="btn btn-gold" style="flex:1;margin:0" onclick="addProd()">💾 حفظ وإضافة للموقع</button>
+      <button class="btn btn-out" style="flex:0 0 auto;margin:0;padding:.7rem 1rem;min-height:0" onclick="cancelAdd()">إلغاء</button>
+    </div></div>`;
   } else {
     const log=(DATA.stocklog||[]).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
     html=`<div class="card"><div class="ctitle" style="margin-bottom:.2rem">📋 سجل حركة المخزون</div><div class="ps" style="margin-bottom:.6rem">كل مرتجع وكل تعديل يدوي على الكمية بيتسجل هنا: الصنف والفرق والكمية بعده ومين عمله.</div>` +
@@ -1482,16 +1488,45 @@ function qrSvg(code, cell){
     return q.createSvgTag({ cellSize: cell||3, margin: 1, scalable: true });
   }catch(e){ return '' }
 }
+/* خانة الملصق على كل قطعة: كود الملصق وصورته لو مربوط، أو «بدون ملصق» لو لسه.
+   الضغط عليها بيفتح الملصق، أو يفتح خانة الربط للقطعة دي. */
 function labelRowHTML(p){
-  const lc = labelCodeOf(p);
-  if(!lc) return '<div class="lblrow nolbl">من غير ملصق</div>';
+  const lc = labelCodeOf(p), id = esc(p.id);
+  if(!lc){
+    return `<button class="lblrow nolbl" data-k="${id}" onclick="openLabelSlot(this.dataset.k)" aria-label="اربط ملصق للقطعة">📷 بدون ملصق — اربط ملصق</button>`;
+  }
   const svg = qrSvg(lc, 3);
-  return `<div class="lblrow"><span class="lblcode" title="كود الملصق المطبوع">🏷️ ${esc(lc)}</span>` +
-    (svg ? `<button class="lblqr" data-c="${esc(lc)}" onclick="showLabelQr(this.dataset.c)" aria-label="تكبير الملصق">${svg}</button>` : '') + `</div>`;
+  return `<button class="lblrow" data-k="${id}" onclick="openLabelSlot(this.dataset.k)" aria-label="ملصق القطعة ${esc(lc)}">` +
+    `<span class="lblcode" title="كود الملصق المطبوع">🏷️ ${esc(lc)}</span>` +
+    (svg ? `<span class="lblqr">${svg}</span>` : '') + `</button>`;
 }
-function showLabelQr(code){
+/* مربوط → نكبر الملصق (والمالك يقدر يفصله)، مش مربوط → خانة الربط للقطعة دي */
+function openLabelSlot(id){
+  const p = allP().find(function(x){ return String(x.id)===String(id) }); if(!p) return;
+  const lc = labelCodeOf(p);
+  if(lc){ showLabelQr(lc, id); return }
+  editProd(id);
+  setTimeout(function(){ const i=el('pe-lblcode'); if(i){ try{ i.scrollIntoView({block:'center'}) }catch(e){} i.focus() } }, 260);
+}
+async function unbindFromQr(prodId, code){
+  if(!(ROLE && ROLE.role === 'owner')){ toast('فصل الملصق للمالك بس','r'); return }
+  const p = allP().find(function(x){ return String(x.id)===String(prodId) }); if(!p) return;
+  const k = normCode(code || labelCodeOf(p)); if(!k) return;
+  if(!confirm('تفصل ملصق '+k+' عن «'+p.name+'»؟')) return;
+  try{
+    await db.ref(`${CUR}/custom/${META_KEY}`).update({ name: META_KEY, ['labelCodes/' + k]: null });
+    optimisticMeta('labelCodes', k, null);
+    const ov=el('qr-ov'); if(ov) ov.remove();
+    toast('✂️ الملصق اتفصل','r'); renderStock();
+  }catch(e){
+    const c=(e&&(e.code||e.message))||'';
+    toast(/permission|denied/i.test(c) ? 'مش قادر أفصل الملصق — محتاج صلاحية' : ('مش قادر أفصل الملصق ('+c+')'),'r');
+  }
+}
+function showLabelQr(code, prodId){
   const old = el('qr-ov'); if(old) old.remove();
   const big = qrSvg(code, 9);
+  const owner = !!(ROLE && ROLE.role === 'owner');
   const box = document.createElement('div');
   box.id = 'qr-ov';
   box.style.cssText = 'position:fixed;inset:0;background:rgba(27,38,34,.55);z-index:2300;display:flex;align-items:center;justify-content:center;padding:1rem';
@@ -1499,6 +1534,7 @@ function showLabelQr(code){
       <div style="font-weight:800;margin-bottom:.5rem;color:#1B2622">🏷️ ${esc(code)}</div>
       <div id="qr-big" style="width:min(74vw,300px);margin:0 auto">${big || '<div style="color:#B3261E;font-size:.8rem">مولّد الأكواد مش محمّل</div>'}</div>
       <button class="btn btn-out" style="margin-top:.7rem" onclick="document.getElementById('qr-ov').remove()">إغلاق</button>
+      ${(owner && prodId) ? `<button class="btn btn-out" style="margin-top:.5rem;color:#B3261E;border-color:#B3261E" data-k="${esc(prodId)}" data-c="${esc(code)}" onclick="unbindFromQr(this.dataset.k,this.dataset.c)">✂️ افصل الملصق عن القطعة</button>` : ''}
     </div>`;
   box.addEventListener('click', e => { if(e.target===box) box.remove() });
   document.body.appendChild(box);
@@ -1603,6 +1639,15 @@ async function phCommit(scope, pid){
   for(const k of orig){ if(keys.indexOf(k)<0){ try{ await db.ref(`${PUB_ROOT}/${k}`).remove() }catch(e){} } }
   PH_ORIG[scope]=keys.slice();
   return {keys:keys, failed:failed};
+}
+function cancelAdd(){
+  ['nn','ncode','n-lblcode','npr','ncost','nq'].forEach(function(k){ const e=el(k); if(e) e.value='' });
+  FORM_PICK.add.sizes=[]; FORM_PICK.add.colors=[];
+  PH_STATE.add=[];
+  try{ const g=el('ph-add'); if(g) g.innerHTML='' }catch(e){}
+  try{ const c=el('ph-cnt-add'); if(c) c.textContent='' }catch(e){}
+  renderFormPicks(); renderStock();
+  toast('اتلغى — النموذج اتفضّى','r');
 }
 async function addProd(){
   const name=el('nn')?.value.trim(),price=parseFloat(el('npr')?.value),cost=parseFloat(el('ncost')?.value),qty=parseInt(el('nq')?.value)||0;
@@ -2486,6 +2531,7 @@ async function bindLabelTo(prodId){
   }
 }
 async function unbindLabel(prodId, code){
+  if(!(ROLE && ROLE.role === 'owner')){ toast('فصل الملصق للمالك بس','r'); return }
   const p = allP().find(x=>String(x.id)===String(prodId)); if(!p) return;
   const k = normCode(code || labelCodeOf(p));
   if(!k) return;
