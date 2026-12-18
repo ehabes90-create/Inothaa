@@ -428,7 +428,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v72</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v73</div>
   </div>
 </div>
 
@@ -1050,6 +1050,83 @@ const el = id => document.getElementById(id);
    والسحب بيحركها بعيد عن أي زرار تحتها، وبتفضل في مكانها لما يقفل التطبيق. */
 const FAB_KEY = 'ina_fab_pos';
 let FAB = { down:false, moved:false, sx:0, sy:0, ox:0, oy:0, pid:null };
+/* زر الرجوع في التطبيق المثبّت على أندرويد: يقفل اللي مفتوح، وبعدها يرجّع للشاشة اللي قبلها،
+   وفي الآخر محتاج دوسة تانية عشان تقفل التطبيق — عشان الضغطة الغلط ما تخرجكش.
+   في المتصفح العادي مش بنلمس زر الرجوع خالص، فالتنقل العادي زي ما هو. */
+let BACK = { stack:[], armed:0, last:null, navigating:false, sentinel:false };
+const BACK_OVERLAYS = [
+  ['scan-ov',   function(){ try{ closeScan() }catch(e){} }],
+  ['pe-ov',     function(){ try{ closeProdEdit() }catch(e){} }],
+  ['bind-ov',   function(){ try{ closeBind() }catch(e){} }],
+  ['ret-ov',    function(){ try{ closeReturn() }catch(e){} }],
+  ['scan-card', function(){ try{ closeScanCard() }catch(e){} }],
+  ['qr-ov',     function(){ const n=el('qr-ov'); if(n) n.remove() }],
+  ['np',        function(){ try{ toggleNotif() }catch(e){} }]
+];
+function backVisible(n){
+  if(!n) return false;
+  const cs = getComputedStyle(n);
+  return cs.display !== 'none' && cs.visibility !== 'hidden' && n.getBoundingClientRect().height > 0;
+}
+function backCloseTop(){
+  for(const pair of BACK_OVERLAYS){
+    const n = el(pair[0]);
+    if(backVisible(n)){ pair[1](); return true }
+  }
+  /* أي طبقة تانية بتتقفل بالضغط على الخلفية بتاعتها */
+  const skip = { login:1, 'branch-sel':1, biolock:1, biom:1, app:1, toast:1, 'fab-scan':1 };
+  let top = null, z = -1;
+  document.querySelectorAll('body > *').forEach(function(n){
+    if(skip[n.id]) return;
+    if(n.classList && (n.classList.contains('bnav') || n.classList.contains('topbar'))) return;
+    const cs = getComputedStyle(n);
+    if(cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') return;
+    const nz = parseInt(cs.zIndex, 10) || 0;
+    if(nz >= 1500 && nz > z){ z = nz; top = n }
+  });
+  if(top){ try{ top.click() }catch(e){} return true }
+  return false;
+}
+function backFormDirty(){
+  try{
+    const p = document.querySelector('.page.active');
+    if(!p || p.id !== 'pg-stock') return false;
+    if(typeof iTab === 'undefined' || iTab !== 1) return false;
+    return ['nn','ncode','npr','nq','ncost'].some(function(i){ const n = el(i); return !!(n && String(n.value || '').trim()) });
+  }catch(e){ return false }
+}
+function backRepush(){ try{ history.pushState({ ona:1 }, '') }catch(e){} }
+function backTrack(id){
+  if(!IS_STANDALONE) return;
+  if(BACK.navigating){ BACK.last = id; if(id === 'pg-dash') BACK.stack.length = 0; return }
+  if(BACK.last && BACK.last !== id){ BACK.stack.push(BACK.last); if(BACK.stack.length > 30) BACK.stack.shift() }
+  BACK.last = id;
+  /* الرئيسية بداية نضيفة: الرجوع فيها بيحمي الخروج، مش بيرجع لشاشة قديمة */
+  if(id === 'pg-dash') BACK.stack.length = 0;
+  /* لو المستخدم خرج من غير ما يقفل (دوسة الرجوع التانية) وفضل في التطبيق، بنرجّع الحماية */
+  try{ if(!history.state || !history.state.ona) backRepush() }catch(e){}
+}
+function backGo(prev){ BACK.navigating = true; try{ goPage(prev) }catch(e){} finally { BACK.navigating = false } }
+function backInstall(){
+  if(!IS_STANDALONE) return;                       /* في التاب العادي: مفيش أي تدخل */
+  try{ history.pushState({ ona:1 }, ''); BACK.sentinel = true }catch(e){ return }
+  window.addEventListener('popstate', function(){
+    if(!BACK.sentinel) return;
+    if(backCloseTop()){ backRepush(); return }                       /* ١) طبقة مفتوحة */
+    if(backFormDirty()){                                            /* ٢) نموذج فيه بيانات مكتوبة */
+      if(Date.now() > BACK.armed){ BACK.armed = Date.now() + 2500; backRepush(); toast('اللي كتبته محفوظ كمسودة — دوس رجوع تاني عشان تسيب النموذج','r'); return }
+      BACK.armed = 0; try{ setITab(0) }catch(e){}; backRepush(); return
+    }
+    const prev = BACK.stack.pop();                                  /* ٣) الشاشة اللي قبلها */
+    if(prev && prev !== BACK.last){ backGo(prev); backRepush(); return }
+    if(Date.now() > BACK.armed){                                    /* ٤) عند الرئيسية */
+      BACK.armed = Date.now() + 2500; backRepush();
+      toast('دوس رجوع تاني عشان تقفل التطبيق','r');
+      return;
+    }
+    /* الدوسة التانية: بنسيبه يخرج */
+  });
+}
 function fabMetrics(){
   const f = el('fab-scan');
   const w = (f && f.offsetWidth) || 56, h = (f && f.offsetHeight) || 56;
@@ -1327,7 +1404,7 @@ function refreshBoundCount(){
   const n=el('lbl-bound-n'); if(n) n.textContent=String(boundLabelCodes().length);
 }
 function goPage(id){
-  if(id==='pg-set') setTimeout(function(){ try{ refreshBoundCount() }catch(e){} }, 50);if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]();try{fixFab()}catch(e){}}
+  if(id==='pg-set') setTimeout(function(){ try{ refreshBoundCount() }catch(e){} }, 50);if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]();try{fixFab()}catch(e){};try{backTrack(id)}catch(e){}}
 setTimeout(()=>{ if(!DATA_READY){ DATA_READY=true; try{ renderDash(); renderSales(); }catch(e){} } }, 7000);
 function initApp(){const d=new Date();el('tdate').textContent=d.toLocaleDateString('ar-EG',{weekday:'short',month:'long',day:'numeric'});renderDash();checkNotifs();updateSyncBar()}
 
@@ -1543,7 +1620,7 @@ async function delSale(key){if(ROLE && ROLE.role!=='owner'){toast('مش مسمو
 //  STOCK
 // ══════════════════════════════════════════
 let iTab=0,sFilter='all',stockQ='',stockLimit=40;
-function setITab(i){iTab=i;document.querySelectorAll('#ittabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.i===String(i)));renderStock()}
+function setITab(i){iTab=i;DRAFT.restored=false;document.querySelectorAll('#ittabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.i===String(i)));renderStock()}
 function renderStock(){
   const stock=DATA.stock||{},prods=allP();
   let html='';
@@ -1555,7 +1632,7 @@ function renderStock(){
     const okN=prods.length-out-lowN;
     const val=prods.reduce((a,p)=>a+(stock[p.id]||0)*p.price,0);
     const owner=!(ROLE && ROLE.role==='employee');
-    html=`
+    html=`${draftChipHTML()}
     <div class="chips">${[['all','الكل '+fmt(prods.length)],['ok','متوفر '+fmt(okN)],['low','قرب يخلص '+fmt(lowN)],['out','نفذ '+fmt(out)]].map(([k,l])=>`<button class="chip ${sFilter===k?'on':''}" onclick="sFilter='${k}';stockLimit=40;renderStock()">${l}</button>`).join('')}</div>
     <div class="stk-meta"><span>${fmt(filtered.length)} صنف معروض</span>${owner?`<span>قيمة المخزون: <b>${fmt(val)} ج</b></span>`:''}</div>
     <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" data-k="${esc(c)}" onclick="sFilter=this.dataset.k;stockLimit=40;renderStock()">${c==='all'?'كل الأقسام':esc(c)}</button>`).join('')}</div>
@@ -1596,7 +1673,7 @@ function renderStock(){
   el('ibody').innerHTML=html;
   const sr=el('stk-search'); if(sr) sr.style.display = (iTab===0 ? 'flex' : 'none');
   const qi=el('stk-q'); if(qi && document.activeElement!==qi && qi.value!==stockQ) qi.value=stockQ;
-  if(iTab===1){ renderFormPicks(); navHeight() }
+  if(iTab===1){ renderFormPicks(); navHeight(); try{ draftRestore() }catch(e){} }
   fixFab();
 }
 function stockFiltered(){
@@ -1790,6 +1867,7 @@ async function phCommit(scope, pid){
   return {keys:keys, failed:failed};
 }
 function cancelAdd(){
+  draftClear();
   ['nn','ncode','n-lblcode','npr','ncost','nq'].forEach(function(k){ const e=el(k); if(e) e.value='' });
   FORM_PICK.add.sizes=[]; FORM_PICK.add.colors=[];
   PH_STATE.add=[];
@@ -1797,6 +1875,80 @@ function cancelAdd(){
   try{ const c=el('ph-cnt-add'); if(c) c.textContent='' }catch(e){}
   renderFormPicks(); renderStock();
   toast('اتلغى — النموذج اتفضّى','r');
+}
+/* ── مسودة «منتج جديد»: بتتحفظ على الجهاز بس، وبتفضل لما يقفل التطبيق.
+   مش بتبعت أي حاجة للسيرفر، ومش بتنشر صنف ولا بتسجل بيع — الحفظ لسه بزر «حفظ».
+   المفتاح مربوط بالحساب والفرع، فمسودة حد مش بتظهر لحد تاني. */
+const DRAFT_MAX = 7*24*60*60*1000;
+let DRAFT = { restored:false, t:0 };
+function draftKey(){ try{ const u=(ROLE&&ROLE.uid)||''; return u ? ('ina_draft_add_'+u+'_'+CUR) : '' }catch(e){ return '' } }
+function draftRead(){
+  try{
+    const k=draftKey(); if(!k) return null;
+    const raw=localStorage.getItem(k); if(!raw) return null;
+    const d=JSON.parse(raw);
+    if(!d || !d.at || (Date.now()-d.at)>DRAFT_MAX){ localStorage.removeItem(k); return null }
+    return d;
+  }catch(e){ return null }
+}
+function draftFields(){ return ['nn','ncode','n-lblcode','npr','ncost','nq','na'] }
+function draftSnap(){
+  const o={at:Date.now()};
+  draftFields().forEach(function(k){ const e=el(k); if(e) o[k]=e.value });
+  o.ncat=(el('ncat')||{}).value||''; o.nem=(el('nem')||{}).value||'';
+  o.sizes=(FORM_PICK.add.sizes||[]).join(', '); o.colors=(FORM_PICK.add.colors||[]).join(', ');
+  return o;
+}
+function draftAny(o){
+  if(!o) return false;
+  const t=function(v){ return String(v==null?'':v).trim() };
+  return !!(t(o.nn)||t(o.ncode)||t(o['n-lblcode'])||t(o.npr)||t(o.ncost)||t(o.nq)||t(o.sizes)||t(o.colors));
+}
+function draftWrite(){
+  try{
+    const k=draftKey(); if(!k) return;
+    const o=draftSnap();
+    if(!draftAny(o)){ localStorage.removeItem(k); return }
+    localStorage.setItem(k, JSON.stringify(o));
+  }catch(e){}
+}
+function draftSave(){                     /* أثناء الكتابة: بعد وقفة قصيرة */
+  if(typeof iTab==='undefined' || iTab!==1) return;
+  clearTimeout(DRAFT.t); DRAFT.t=setTimeout(draftWrite, 350);
+}
+function draftFlush(){ clearTimeout(DRAFT.t); if(typeof iTab!=='undefined' && iTab===1) draftWrite() }
+function draftClear(){ clearTimeout(DRAFT.t); DRAFT.restored=false; try{ const k=draftKey(); if(k) localStorage.removeItem(k) }catch(e){} }
+function draftRestore(){
+  if(DRAFT.restored) return false;
+  const d=draftRead(); if(!d) return false;
+  if(draftAny(draftSnap())){ DRAFT.restored=true; return false }   /* النموذج فيه كتابة: منلمسش */
+  draftFields().forEach(function(k){ const e=el(k); if(e && d[k]!=null) e.value=d[k] });
+  if(d.ncat && el('ncat')) el('ncat').value=d.ncat;
+  if(d.nem){ const h=el('nem'); if(h) h.value=d.nem; const em=el('pem'); if(em) em.textContent=d.nem;
+    document.querySelectorAll('#epick .ep').forEach(function(b){ b.classList.toggle('on', b.textContent===d.nem) }) }
+  if(el('pnm')) el('pnm').textContent=String(d.nn||'').trim()||'اسم المنتج';
+  FORM_PICK.add.sizes = d.sizes ? String(d.sizes).split(',').map(function(x){return x.trim()}).filter(Boolean) : [];
+  FORM_PICK.add.colors = d.colors ? String(d.colors).split(',').map(function(x){return x.trim()}).filter(Boolean) : [];
+  renderFormPicks();
+  DRAFT.restored=true;
+  toast('رجعتلك المسودة اللي كنت بتكتبها — اكملها','g');
+  return true;
+}
+function draftChipHTML(){
+  const d=draftRead(); if(!d) return '';
+  const t=String(d.nn||'').trim() || String(d.ncode||'').trim() || 'منتج جديد';
+  return '<div class="card" style="margin-bottom:.6rem"><div style="display:flex;align-items:center;gap:.5rem">'
+    +'<div style="flex:1;font-size:.82rem;line-height:1.5">📝 عندك مسودة «'+esc(t)+'» لسه مخلصهاش</div>'
+    +'<button class="btn btn-gold" style="flex:0 0 auto;margin:0;padding:.5rem .8rem;min-height:0" onclick="draftResume()">كمّل</button></div></div>';
+}
+function draftResume(){ setITab(1) }
+function draftInstall(){
+  document.addEventListener('input', function(e){ const t=e.target; if(t && t.closest && t.closest('#pg-stock')) draftSave() }, true);
+  document.addEventListener('change', function(e){ const t=e.target; if(t && t.closest && t.closest('#pg-stock')) draftSave() }, true);
+  document.addEventListener('click', function(e){ const t=e.target; if(t && t.closest && t.closest('#pg-stock')) draftSave() }, true);
+  window.addEventListener('pagehide', draftFlush);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') draftFlush() });
+  window.addEventListener('beforeunload', draftFlush);
 }
 async function addProd(){
   const name=el('nn')?.value.trim(),price=parseFloat(el('npr')?.value),cost=parseFloat(el('ncost')?.value),qty=parseInt(el('nq')?.value)||0;
@@ -1822,6 +1974,7 @@ async function addProd(){
   DATA.stock=Object.assign({}, DATA.stock||{}, {[prod.id]:qty});
   if(prod.price>0){ syncPublicLabels(prod); syncPublicCatalog(prod) }
   FORM_PICK.add.sizes=[]; FORM_PICK.add.colors=[];
+  draftClear();
   toast(prod.price>0 ? `✅ "${name}" أُضيف للموقع فوراً` : `📝 "${name}" اتحفظ كمسودة — هيظهر في المتجر أول ما تكتب سعر البيع`,'g');iTab=0;renderStock();
   if(lbl){
     try{
@@ -3470,7 +3623,7 @@ function shareLabelsPdf(){
 }
 
 /* 👁 أزرار إظهار كلمة السر — بتتظبط مرة واحدة بعد ما الصفحة تتحمّل */
-function uiBoot(){ try{ pwEyes() }catch(e){} try{ fabWire() }catch(e){} }
+function uiBoot(){ try{ pwEyes() }catch(e){} try{ fabWire() }catch(e){} try{ backInstall() }catch(e){} try{ draftInstall() }catch(e){} }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uiBoot); else uiBoot();
 
 </script>
