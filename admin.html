@@ -427,7 +427,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v70</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v71</div>
   </div>
 </div>
 
@@ -526,6 +526,7 @@ button.lblrow:active{opacity:.7}
       <button class="tab" data-i="2" onclick="setITab(2)">سجل الحركة</button>
     </div>
     <button class="addbtn" onclick="setITab(1)">➕ منتج جديد</button>
+    <div id="stk-search" style="display:flex;gap:.45rem;margin-bottom:.5rem"><input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="" oninput="stockSearch(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();stockEnter()}" style="margin:0;flex:1;min-width:0"><button class="btn btn-out" style="width:auto;padding:.5rem .8rem;min-height:0;white-space:nowrap;font-size:.8rem" onclick="openReturn()">↩️ مرتجع</button></div>
     <div id="ibody"></div>
   </div>
 
@@ -1488,7 +1489,7 @@ function renderStock(){
     const okN=prods.length-out-lowN;
     const val=prods.reduce((a,p)=>a+(stock[p.id]||0)*p.price,0);
     const owner=!(ROLE && ROLE.role==='employee');
-    html=`<div style="display:flex;gap:.45rem;margin-bottom:.5rem"><input class="fi" id="stk-q" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stockQ)}" oninput="stockSearch(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();stockEnter()}" style="margin:0;flex:1;min-width:0"><button class="btn btn-out" style="width:auto;padding:.5rem .8rem;min-height:0;white-space:nowrap;font-size:.8rem" onclick="openReturn()">↩️ مرتجع</button></div>
+    html=`
     <div class="chips">${[['all','الكل '+fmt(prods.length)],['ok','متوفر '+fmt(okN)],['low','قرب يخلص '+fmt(lowN)],['out','نفذ '+fmt(out)]].map(([k,l])=>`<button class="chip ${sFilter===k?'on':''}" onclick="sFilter='${k}';stockLimit=40;renderStock()">${l}</button>`).join('')}</div>
     <div class="stk-meta"><span>${fmt(filtered.length)} صنف معروض</span>${owner?`<span>قيمة المخزون: <b>${fmt(val)} ج</b></span>`:''}</div>
     <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" data-k="${esc(c)}" onclick="sFilter=this.dataset.k;stockLimit=40;renderStock()">${c==='all'?'كل الأقسام':esc(c)}</button>`).join('')}</div>
@@ -1527,6 +1528,8 @@ function renderStock(){
       `</div><div class="ps" style="margin-top:.6rem;text-align:center;font-size:.72rem">كل تعديل يدوي (+ و − أو الكمية بالظبط) بيتسجل هنا بفرقه.</div>`;
   }
   el('ibody').innerHTML=html;
+  const sr=el('stk-search'); if(sr) sr.style.display = (iTab===0 ? 'flex' : 'none');
+  const qi=el('stk-q'); if(qi && document.activeElement!==qi && qi.value!==stockQ) qi.value=stockQ;
   if(iTab===1){ renderFormPicks(); navHeight() }
   fixFab();
 }
@@ -1557,7 +1560,9 @@ function openStockCard(id){
 }
 function stockFocus(){ setTimeout(()=>{ const i=el('stk-q'); if(i){ try{ i.focus(); i.setSelectionRange(i.value.length,i.value.length) }catch(e){} } },80) }
 function stockMore(){stockLimit+=40;renderStock()}
-function stockSearch(v){stockQ=v;stockLimit=40;renderStock();const i=el('stk-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+/* the field itself is never rebuilt while typing, so the keyboard and the caret stay put;
+   only the results below it are re-rendered. */
+function stockSearch(v){stockQ=v;stockLimit=40;renderStock()}
 /* ملصق الصنف: الكود المطبوع + الكود نفسه مرسوم على الكارت، ولو مفيش ملصق بيقول كده */
 function qrSvg(code, cell){
   try{
