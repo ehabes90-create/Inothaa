@@ -86,6 +86,9 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .page{display:none;padding:1rem;animation:fu .3s ease}
 .page.active{display:block}
 @keyframes fu{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+/* save bar of the add form: sits above the fixed bottom navigation, not under it */
+.addsave{position:sticky;bottom:var(--navh,calc(62px + env(safe-area-inset-bottom)));z-index:90;background:var(--card);border-top:1px solid var(--b);padding:.6rem 0;margin-top:.2rem;display:flex;gap:.5rem;align-items:stretch;box-shadow:0 -6px 16px rgba(27,38,34,.06)}
+.addsave .btn{width:auto;min-width:0}
 .bnav{position:fixed;bottom:0;left:0;right:0;z-index:100;background:rgba(255,255,255,.98);border-top:1px solid var(--b);display:flex;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 14px rgba(14,95,74,.08)}
 .nb{flex:1;display:flex;flex-direction:column;align-items:center;gap:.18rem;padding:.55rem .1rem;color:var(--t3);font-size:.66rem;font-weight:600;transition:color .2s;cursor:pointer}
 .nb .ic{font-size:1.22rem;transition:transform .2s;filter:grayscale(.15)}
@@ -424,7 +427,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v69</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v70</div>
   </div>
 </div>
 
@@ -1037,6 +1040,27 @@ let CUR = 'ladies';
 const el = id => document.getElementById(id);
 /* 👁 زر إظهار كلمة السر: بيغيّر نوع الحقل بين password و text وبس.
    مفيش أي تغيير في طريقة إرسال كلمة السر، ومفيش تسجيل ولا تخزين لأي قيمة. */
+/* height of the bottom navigation, measured once and stored in --navh, so the save bar sits right above it
+   (on iPhone that height already includes the home-bar inset). */
+/* زر الكاميرا العائم بيغطي شريط الحفظ في نموذج الإضافة، فبيختفي وهو مفتوح
+   (النموذج فيه زرار «مسح» بتاعه). */
+function fixFab(){
+  try{
+    const f = el('fab-scan'); if(!f) return;
+    const p = document.querySelector('.page.active');
+    const on = p && p.id === 'pg-stock' && typeof iTab !== 'undefined' && iTab === 1;
+    f.style.display = on ? 'none' : '';
+  }catch(e){}
+}
+function navHeight(){
+  try{
+    const n = document.querySelector('.bnav');
+    const h = n ? Math.round(n.getBoundingClientRect().height) : 0;
+    if(h > 0) document.documentElement.style.setProperty('--navh', h + 'px');
+  }catch(e){}
+}
+window.addEventListener('resize', navHeight);
+window.addEventListener('orientationchange', function(){ setTimeout(navHeight, 250) });
 function pwEyes(){
   document.querySelectorAll('input[type="password"]:not([data-pweye])').forEach(function(inp){
     try{
@@ -1236,7 +1260,7 @@ function refreshBoundCount(){
   const n=el('lbl-bound-n'); if(n) n.textContent=String(boundLabelCodes().length);
 }
 function goPage(id){
-  if(id==='pg-set') setTimeout(function(){ try{ refreshBoundCount() }catch(e){} }, 50);if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]()}
+  if(id==='pg-set') setTimeout(function(){ try{ refreshBoundCount() }catch(e){} }, 50);if(ROLE.role==='employee' && EMPLOYEE_PAGES.indexOf(id)<0){id='pg-sales';toast('الصفحة دي للمالك بس','r')}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));el(id).classList.add('active');document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));if(navMap[id])el(navMap[id])?.classList.add('on');window.scrollTo(0,0);if(rendMap[id])rendMap[id]();try{fixFab()}catch(e){}}
 setTimeout(()=>{ if(!DATA_READY){ DATA_READY=true; try{ renderDash(); renderSales(); }catch(e){} } }, 7000);
 function initApp(){const d=new Date();el('tdate').textContent=d.toLocaleDateString('ar-EG',{weekday:'short',month:'long',day:'numeric'});renderDash();checkNotifs();updateSyncBar()}
 
@@ -1491,7 +1515,7 @@ function renderStock(){
     <div class="frow"><div class="fg"><label class="fl">⚠️ حد التنبيه</label><input class="fi" type="number" id="na" value="5"></div><div class="fg"><label class="fl">📂 الفئة *</label><select class="fs" id="ncat">${cats.map(c=>`<option>${c}</option>`).join('')}</select></div></div>
     <div class="fg"><label class="fl">🎨 أيقونة</label><div class="epick" id="epick">${['👗','👚','👖','🎀','🖤','✨','🌸','👘','🧕','💜','🤍','🌙','💃','👕','🕊️','💎','🌺','🏃'].map((e,i)=>`<button class="ep ${i===0?'on':''}" onclick="pickEm('${e}',this)">${e}</button>`).join('')}</div><input type="hidden" id="nem" value="👗"></div>
     <div style="background:var(--bg);border:1px solid var(--b);border-radius:var(--r2);padding:.68rem;text-align:center;margin-bottom:.82rem"><span id="pem" style="font-size:1.75rem">👗</span><span id="pnm" style="font-weight:700;margin-right:.5rem;font-size:.9rem">اسم المنتج</span></div>
-    <div style="position:sticky;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--b);padding:.6rem 0 calc(.35rem + env(safe-area-inset-bottom));margin-top:.2rem;display:flex;gap:.5rem;align-items:stretch">
+    <div class="addsave">
       <button class="btn btn-gold" style="flex:1;margin:0" onclick="addProd()">💾 حفظ وإضافة للموقع</button>
       <button class="btn btn-out" style="flex:0 0 auto;margin:0;padding:.7rem 1rem;min-height:0" onclick="cancelAdd()">إلغاء</button>
     </div></div>`;
@@ -1503,7 +1527,8 @@ function renderStock(){
       `</div><div class="ps" style="margin-top:.6rem;text-align:center;font-size:.72rem">كل تعديل يدوي (+ و − أو الكمية بالظبط) بيتسجل هنا بفرقه.</div>`;
   }
   el('ibody').innerHTML=html;
-  if(iTab===1) renderFormPicks();   // شرائح المقاسات والألوان في نموذج الإضافة
+  if(iTab===1){ renderFormPicks(); navHeight() }
+  fixFab();
 }
 function stockFiltered(){
   const stock=DATA.stock||{},prods=allP(),q=stockQ.trim();
