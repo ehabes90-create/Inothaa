@@ -8,7 +8,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v67';
+const APP_VER = 'v68';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -126,6 +126,7 @@ function setNewRole(r){
 async function createUserAccount(email, pass){
   const name = 'acct' + Date.now();
   const sec = firebase.initializeApp(firebaseConfig, name);
+  emuWire(sec);
   try{
     await sec.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
     const cred = await sec.auth().createUserWithEmailAndPassword(email, pass);
@@ -174,13 +175,85 @@ const BULK_SPEC = (function(){
   const num = n => String(n).split('').map(d => ar[+d]).join('');
   // الزرار ده بيعمل موظفين بس — المالك بيتعمل واحد واحد من «إضافة حساب»
   const list = [
-    {name:'أحمد',  username:'ahmed',   role:'employee'},
-    {name:'محمد',  username:'mohamed', role:'employee'}
+    {name:'إيهاب', username:'ehab',    role:'owner'},
+    {name:'أحمد',  username:'ahmed',   role:'owner'},
+    {name:'محمد',  username:'mohamed', role:'owner'}
   ];
   for(let i=1;i<=10;i++) list.push({name:'موظف ' + num(i), username:'emp'+i, role:'employee'});
   return list;
 })();
 
+/* بنعمل حساب باسم دخول فاضي: لو الاسم محجوز في Auth بنجرب ahmed-2 و ahmed-3 ...
+   اسم الدخول هو اللي الناس بتكتبه، فلازم يشتغل من أول مرة. */
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+/* في نسخة الاختبار بس: أي تطبيق ثانوي لازم يتوجّه للإيمولاتور، وإلا الحسابات
+   بتتعمل في مشروع فايربيز الحقيقي. في النسخة المنشورة الدالة دي مش بتعمل حاجة. */
+function emuWire(app){
+  try{
+    if(window.EMU_BUILD && app && app.auth){
+      app.auth().useEmulator('http://127.0.0.1:9099');
+      if(app.database) app.database().useEmulator('127.0.0.1', 9000);
+    }
+  }catch(e){}
+}
+/* بنعمل حساب باسم دخول فاضي، ونتأكد إن الدخول بيه بيفتح فعلاً قبل ما ندّي البيانات لحد.
+   - الاسم المحجوز: نجرب اللي بعده (ahmed-2، ahmed-3 ...)
+   - ضغط السرعة من فايربيز: نستنى ونجرب تاني
+   - أي فشل في التحقق من الدخول: الحساب مايتسلّموش، بنرمي خطأ صريح */
+async function createFreeAccount(sec, base, pass){
+  emuWire(sec);
+  const clean = String(base||'x').toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,16) || 'user';
+  for(let i=1;i<=9;i++){
+    const user = (i===1 ? clean : (clean+'-'+i));
+    for(let attempt=1; attempt<=4; attempt++){
+      try{
+        const cred = await sec.auth().createUserWithEmailAndPassword(roleEmail(user), pass);
+        const uid = cred.user.uid;
+        try{ await sec.auth().signOut() }catch(e){}
+        /* التحقق: ندخل بالبيانات الجديدة مرة واحدة ونتأكد إنها بتفتح، وبعدين نخرج */
+        let okLogin = false;
+        try{
+          const back = await sec.auth().signInWithEmailAndPassword(roleEmail(user), pass);
+          okLogin = !!(back && back.user && back.user.uid);
+        }catch(e){ okLogin = false }
+        try{ await sec.auth().signOut() }catch(e){}
+        if(!okLogin){ const err = new Error('verify-failed'); err.code='verify-failed'; throw err }
+        return { uid:uid, username:user, pass:pass, verified:true };
+      }catch(e){
+        const c = (e && e.code) || '';
+        if(/email-already-in-use/.test(c)) break;                 /* الاسم محجوز — اللي بعده */
+        if(/too-many-requests/.test(c) && attempt < 4){ await sleepMs(1200 * attempt); continue }
+        throw e;
+      }
+    }
+  }
+  const err = new Error('no-free-name'); err.code = 'no-free-name'; throw err;
+}
+function copyText(txt, okMsg){
+  const done = () => toast(okMsg || '✅ اتنسخ','g');
+  const fallback = () => {
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position='fixed'; ta.style.top='0'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      document.execCommand('copy'); ta.remove(); done();
+    }catch(e){ toast('مش قادر أنسخ — صوّر الشاشة','r') }
+  };
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(done).catch(fallback); return;
+    }
+  }catch(e){}
+  fallback();
+}
+function copyBulkList(){
+  const made = window.__bulkMade || [];
+  if(!made.length){ toast('مفيش حسابات جديدة تتنسخ','r'); return }
+  const txt = 'حسابات أنوثه\n\n' + made.map(m =>
+    (m.role==='owner'?'مالك':'موظف') + ' — ' + m.name + '\nاسم الدخول: ' + m.username + '\nكلمة السر: ' + m.pass
+  ).join('\n\n');
+  copyText(txt, '✅ اتنسخ كله — الصقه في واتساب');
+}
 function stashGet(u){
   try{ const m = JSON.parse(localStorage.getItem('roles_stash')||'{}'); return m[String(u||'').toLowerCase()] || null }catch(e){ return null }
 }
@@ -197,9 +270,10 @@ function genPass(){
 async function bulkCreate(){
   if(ROLE.role !== 'owner'){ toast('الصفحة دي للمالك بس','r'); return }
   const btn = el('bulk-btn'), prog = el('bulk-prog'), out = el('bulk-out');
-  if(!confirm('هيتعمل ' + BULK_SPEC.length + ' حساب موظفين. الأسماء اللي موجودة هتتخطى. نكمل؟')) return;
+  const owners = BULK_SPEC.filter(p=>p.role==='owner').length, emps = BULK_SPEC.length - owners;
+  if(!confirm('هيتعمل ' + BULK_SPEC.length + ' حساب جديد: ' + owners + ' مالك و ' + emps + ' موظف.\n\nكل واحد باسم دخول وكلمة سر جديدين، وهتظهر مرة واحدة هنا.\nلو اسم الدخول محجوز من قبل، هيتاخد الاسم اللي بعده (ahmed-2 مثلًا) — فاسم الدخول اللي في القايمة هو اللي بيدخل بيه.\n\nنكمّل؟')) return;
   btn.disabled = true; const label = btn.textContent; btn.textContent = '...';
-  out.innerHTML = '';
+  out.innerHTML = ''; window.__bulkMade = [];
   const made = [], skipped = [], orphan = [];
   const name = 'bulk' + Date.now();
   let sec = null;
@@ -209,36 +283,23 @@ async function bulkCreate(){
     for(let i=0;i<BULK_SPEC.length;i++){
       const p = BULK_SPEC[i];
       if(prog) prog.textContent = '⏳ ' + (i+1) + ' / ' + BULK_SPEC.length + ' — ' + p.name + ' (' + p.username + ')';
-      const email = roleEmail(p.username);
       const pass = genPass();
-      let uid = null;
+      let acct = null;
       try{
-        const cred = await sec.auth().createUserWithEmailAndPassword(email, pass);
-        uid = cred.user.uid;
-        try{ await sec.auth().signOut() }catch(e){}
+        acct = await createFreeAccount(sec, p.username, pass);
       }catch(e){
-        const c = (e && e.code) || '';
-        if(/email-already-in-use/.test(c)){
-          const st = stashGet(p.username);
-          if(st && st.uid){
-            try{
-              await db.ref('roles/'+st.uid).set({ name:p.name, username:p.username, role:p.role, email:email, created:Date.now() });
-              made.push({ name:p.name, username:p.username, pass:'', role:p.role, reused:true });
-            }catch(e2){ orphan.push({ name:p.name, username:p.username, uid:st.uid, why:((e2&&e2.code)||'خطأ') }) }
-            try{ await sec.auth().signOut() }catch(e3){}
-            continue;
-          }
-        }
-        skipped.push({ name:p.name, username:p.username, why: /email-already-in-use/.test(c) ? 'الاسم موجود بالفعل — ومفيش خريطة محفوظة على الجهاز ده' : (/operation-not-allowed/.test(c) ? 'تسجيل الإيميل مقفول في المشروع' : (c||'خطأ')) });
+        const c = (e && (e.code||e.message)) || 'خطأ';
+        skipped.push({ name:p.name, username:p.username, why: /no-free-name/.test(c) ? 'كل الأسماء القريبة محجوزة' : (/operation-not-allowed/.test(c) ? 'تسجيل الإيميل مقفول في المشروع' : (/too-many-requests/.test(c) ? 'فايربيز رفض السرعة — جرّب تاني بعد دقيقة' : (/verify-failed/.test(c) ? 'الحساب اتعمل بس الدخول بيه مش شغال — اتساب' : c))) });
         try{ await sec.auth().signOut() }catch(e2){}
         continue;
       }
       try{
-        await db.ref('roles/'+uid).set({ name:p.name, username:p.username, role:p.role, email:email, created:Date.now() });
-        made.push({ name:p.name, username:p.username, pass:pass, role:p.role });
+        await db.ref('roles/'+acct.uid).set({ name:p.name, username:acct.username, role:p.role, email:roleEmail(acct.username), created:Date.now() });
+        made.push({ name:p.name, username:acct.username, pass:acct.pass, role:p.role });
       }catch(e){
-        orphan.push({ name:p.name, username:p.username, uid:uid, why:((e&&e.code)||'خطأ') });
+        orphan.push({ name:p.name, username:acct.username, uid:acct.uid, why:((e&&e.code)||'خطأ') });
       }
+      await sleepMs(220);
     }
   }catch(e){
     if(prog) prog.textContent = '❌ مش قادر أبدأ: ' + ((e&&e.code)||e);
@@ -246,15 +307,17 @@ async function bulkCreate(){
     try{ if(sec) await sec.delete() }catch(e){}
     btn.disabled = false; btn.textContent = label;
   }
+  window.__bulkMade = made;
   if(prog) prog.textContent = '✅ اتعمل ' + made.length + ' حساب · اتخطى ' + skipped.length + (orphan.length ? ' · ناقص صلاحية ' + orphan.length : '');
   if(out){
-    const rows = made.map(m => '<div class="na-r"><span>' + (m.role==='owner'?'👑':'👤') + ' ' + m.name + '</span><b>' + m.username + (m.reused ? ' / 🔑 نفس كلمة السر القديمة' : ' / ' + m.pass) + '</b></div>').join('');
-    const skipRows = skipped.map(s2 => '<div class="na-r"><span>' + s2.name + ' (' + s2.username + ')</span><b style="font-family:inherit">' + s2.why + '</b></div>').join('');
-    const orphanRows = orphan.map(o => '<div class="na-r"><span>' + o.name + ' (' + o.username + ')</span><b style="font-family:inherit">' + o.why + ' — ' + o.uid + '</b></div>').join('');
+    const rows = made.map(m => '<div class="na-r"><span>' + (m.role==='owner'?'👑':'👤') + ' ' + escH(m.name) + '</span><b>' + escH(m.username) + ' / ' + m.pass + '</b></div>').join('');
+    const skipRows = skipped.map(s2 => '<div class="na-r"><span>' + escH(s2.name) + ' (' + escH(s2.username) + ')</span><b style="font-family:inherit">' + escH(s2.why) + '</b></div>').join('');
+    const orphanRows = orphan.map(o => '<div class="na-r"><span>' + escH(o.name) + ' (' + escH(o.username) + ')</span><b style="font-family:inherit">' + escH(o.why) + ' — ' + escH(o.uid) + '</b></div>').join('');
     out.innerHTML = '<div class="newacct"><div class="na-t">✅ الحسابات اللي اتعملت — دي المرة الوحيدة اللي بتظهر فيها</div>' + (rows||'<div class="na-r">مفيش</div>') +
       (skipped.length ? '<div class="na-t" style="margin-top:.6rem">⏭️ اللي اتخطى</div>' + skipRows : '') +
       (orphan.length ? '<div class="na-t" style="margin-top:.6rem">⚠️ حساب اتعمل بس صلاحيته مش اتسجلت — قولهولي</div>' + orphanRows : '') +
-      '<div class="na-h">كلمات السر دي مش محفوظة في أي مكان — لو قفلت الصفحة مش هتظهر تاني. صوّر الشاشة أو اكتبها دلوقتي.</div></div>';
+      '<div class="na-h">كلمات السر دي مش محفوظة في أي مكان — لو قفلت الصفحة مش هتظهر تاني. انسخها أو صوّر الشاشة دلوقتي.</div>' +
+      (made.length ? '<button class="btn btn-gold" style="margin-top:.6rem" onclick="copyBulkList()">📋 نسخ الكل</button>' : '') + '</div>';
   }
   renderStaff();
 }
@@ -280,31 +343,34 @@ async function toggleStaff(uid, disabled, name){
 }
 async function replaceStaffLogin(uid, oldUser, name, role){
   if(ROLE.role!=='owner') return;
-  if(!confirm('تغيير كلمة سر ' + name + '؟\n\nمش بنقدر نغيّر كلمة سر حساب موجود من المتصفح، فبنعمله دخول جديد بنفس الصلاحية وبنوقف القديم.')) return;
-  const v = prompt('اسم الدخول الجديد', oldUser + '2');
-  if(v === null) return;
-  const user = (v||'').trim().toLowerCase();
-  if(!/^[a-z0-9._-]{3,20}$/.test(user)){ toast('اسم الدخول حروف إنجليزي أو أرقام، من ٣ لـ ٢٠','r'); return }
+  if(!confirm('كلمة سر جديدة لـ ' + name + '؟\n\nمش بنقدر نغيّر كلمة سر حساب موجود من المتصفح، فبنعمله دخول جديد بنفس الصلاحية وبنوقف القديم.\nاسم الدخول الجديد هيتولد لوحده لو القديم محجوز (ahmed-2 مثلًا).')) return;
   const pass = genPass();
-  const email = roleEmail(user);
-  let newUid = null;
+  const secName = 'rep' + Date.now();
+  let sec = null, acct = null;
   try{
-    newUid = await createUserAccount(email, pass);
+    sec = firebase.initializeApp(firebaseConfig, secName);
+    await sec.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+    acct = await createFreeAccount(sec, oldUser || 'user', pass);
   }catch(e){
-    const c = (e&&e.code)||'';
-    toast(/email-already-in-use/.test(c) ? 'اسم الدخول ده مستخدم — جرّب غيره' : ('مش قادر ('+c+')'),'r');
+    const c = (e && (e.code||e.message)) || '';
+    toast(/no-free-name/.test(c) ? 'كل الأسماء القريبة محجوزة — جرّب اسم تاني' : ('مش قادر أعمل دخول جديد ('+c+')'),'r');
     return;
-  }
+  }finally{ try{ if(sec) await sec.delete() }catch(e){} }
   try{
-    await db.ref('roles/'+newUid).set({ name:name, username:user, role:role, email:email, created:Date.now(), replaced:oldUser });
-    await db.ref('roles/'+uid).update({ disabled:true, disabledAt:Date.now(), replacedBy:user });
+    await db.ref('roles/'+acct.uid).set({ name:name, username:acct.username, role:role, email:roleEmail(acct.username), created:Date.now(), replaced:oldUser||'' });
+    await db.ref('roles/'+uid).update({ disabled:true, disabledAt:Date.now(), replacedBy:acct.username });
   }catch(e){ toast('اتعمل الدخول بس الصلاحية مش اتسجلت ('+((e&&e.code)||'')+')','r') }
   const box = el('newacct');
-  if(box) box.innerHTML = '<div class="newacct"><div class="na-t">✅ دخول جديد لـ ' + escH(name) + ' — دي المرة الوحيدة اللي بتظهر فيها</div>' +
-    '<div class="na-r"><span>اسم الدخول</span><b>' + escH(user) + '</b></div>' +
-    '<div class="na-r"><span>كلمة السر</span><b>' + pass + '</b></div>' +
-    '<div class="na-r"><span>الصلاحية</span><b>' + (role==='owner'?'مالك':'موظف') + '</b></div>' +
-    '<div class="na-h">الدخول القديم (' + escH(oldUser) + ') اتوقف. سلّم البيانات دي للموظف.</div></div>';
+  if(box){
+    box.innerHTML = '<div class="newacct"><div class="na-t">✅ دخول جديد لـ ' + escH(name) + ' — دي المرة الوحيدة اللي بتظهر فيها</div>' +
+      '<div class="na-r"><span>اسم الدخول</span><b>' + escH(acct.username) + '</b></div>' +
+      '<div class="na-r"><span>كلمة السر</span><b>' + acct.pass + '</b></div>' +
+      '<div class="na-r"><span>الصلاحية</span><b>' + (role==='owner'?'مالك':'موظف') + '</b></div>' +
+      '<div class="na-h">الدخول القديم (' + escH(oldUser||'') + ') اتوقف. سلّم البيانات دي للموظف.</div>' +
+      '<button class="btn btn-out" style="margin-top:.5rem" id="rep-copy">📋 نسخ</button></div>';
+    const cb = el('rep-copy');
+    if(cb) cb.onclick = function(){ copyText('اسم الدخول: ' + acct.username + '\nكلمة السر: ' + acct.pass, '✅ اتنسخ') };
+  }
   renderStaff();
 }
 
@@ -364,7 +430,7 @@ async function roleDiag(){
 }
 async function wipeRoles(){
   if(!ROLE || ROLE.role !== 'owner'){ toast('مش مسموح','r'); return }
-  if(!confirm('هتمسح كل صلاحيات الحسابات من قاعدة البيانات.\n\nالحسابات نفسها مش هتتمسح، بس مش هتعدل تدخل التطبيق لحد ما تعمل «إنشاء كل الحسابات» تاني.\n\nنكمّل؟')) return;
+  if(!confirm('هتمسح كل الحسابات من قايمة الصلاحيات.\n\nيعني إيه بالظبط: أي حد داخل دلوقتي — مالك أو موظف — مش هيعرف يدخل التطبيق تاني، حتى لو معاه اسم الدخول وكلمة السر، لأنه مش هيبقى ليه صلاحية.\n\nالحسابات نفسها (اللي في Firebase) مش بتتمسح — إحنا مش قادرين نمسحها من المتصفح — بس بتبقى من غير صلاحية، يعني ميتة.\n\nبعد المسح اعمل «إنشاء كل الحسابات» وهتطلع لك ١٣ حساب جديد بأسماء دخول وكلمات سر جديدة.\n\nنكمّل؟')) return;
   if(!confirm('تأكيد أخير: امسح قائمة الحسابات؟')) return;
   // ٠) نحفظ اسم الدخول ← uid قبل أي مسح، عشان «إنشاء كل الحسابات» يرجّع نفس الحسابات
   try{
