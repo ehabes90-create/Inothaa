@@ -292,8 +292,9 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 .sync-bar.err{background:var(--red-t);border-color:#F0C6C0;color:var(--red)}
 .sync-bar.warn{background:var(--amber-t);border-color:#EFD9B0;color:var(--amber)}
 @media (max-width:430px){.tdate{display:none}.tright{gap:.5rem}.topbar{padding:.65rem .8rem}}
-#fab-scan{position:fixed;bottom:calc(5.2rem + env(safe-area-inset-bottom));left:1rem;width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;font-size:1.45rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(14,95,74,.35);z-index:160;border:2px solid #fff}
+#fab-scan{position:fixed;bottom:calc(5.2rem + env(safe-area-inset-bottom));left:1rem;width:56px;height:56px;border-radius:50%;touch-action:none;background:var(--primary);color:#fff;font-size:1.45rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(14,95,74,.35);z-index:160;border:2px solid #fff}
 #fab-scan:active{transform:scale(.94)}
+#fab-scan.dragging{transition:none;opacity:.88;box-shadow:0 10px 26px rgba(14,95,74,.45)}
 #scan-ov{display:none;position:fixed;inset:0;background:var(--bg,#FAF6EF);z-index:2000;flex-direction:column;align-items:center;justify-content:flex-start;padding:1rem;padding-bottom:calc(.8rem + env(safe-area-inset-bottom));gap:.7rem;overflow:hidden}
 #scan-ov .sv{flex:0 0 auto;width:100%;max-width:520px;border-radius:16px;overflow:hidden;background:#0B1F19;position:relative;aspect-ratio:4/3;box-shadow:0 10px 30px rgba(14,95,74,.18)}
 #scan-video{width:100%;height:100%;object-fit:cover}
@@ -427,7 +428,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v71</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v72</div>
   </div>
 </div>
 
@@ -1045,6 +1046,71 @@ const el = id => document.getElementById(id);
    (on iPhone that height already includes the home-bar inset). */
 /* زر الكاميرا العائم بيغطي شريط الحفظ في نموذج الإضافة، فبيختفي وهو مفتوح
    (النموذج فيه زرار «مسح» بتاعه). */
+/* أيقونة الكاميرا العائمة بتتسحب: الضغطة العادية بتفتح المسح زي الأول،
+   والسحب بيحركها بعيد عن أي زرار تحتها، وبتفضل في مكانها لما يقفل التطبيق. */
+const FAB_KEY = 'ina_fab_pos';
+let FAB = { down:false, moved:false, sx:0, sy:0, ox:0, oy:0, pid:null };
+function fabMetrics(){
+  const f = el('fab-scan');
+  const w = (f && f.offsetWidth) || 56, h = (f && f.offsetHeight) || 56;
+  const n = document.querySelector('.bnav');
+  const nr = n ? n.getBoundingClientRect() : null;
+  const navTop = (nr && nr.height > 0) ? Math.round(nr.top) : innerHeight;
+  return { w:w, h:h, navTop:navTop };
+}
+function fabClamp(left, top){
+  const m = fabMetrics();
+  const maxL = Math.max(8, innerWidth - m.w - 8);
+  const maxT = Math.max(60, Math.min(innerHeight, m.navTop) - m.h - 8);
+  return { left: Math.min(Math.max(8, left), maxL), top: Math.min(Math.max(60, top), maxT) };
+}
+function fabPlace(left, top, save){
+  const f = el('fab-scan'); if(!f) return;
+  const p = fabClamp(left, top);
+  f.style.left = p.left + 'px'; f.style.top = p.top + 'px';
+  f.style.right = 'auto'; f.style.bottom = 'auto';
+  if(save){ try{ localStorage.setItem(FAB_KEY, JSON.stringify(p)) }catch(e){} }
+}
+function fabRestore(){
+  try{
+    const raw = localStorage.getItem(FAB_KEY); if(!raw) return;
+    const p = JSON.parse(raw);
+    if(p && typeof p.left === 'number' && typeof p.top === 'number') fabPlace(p.left, p.top, false);
+  }catch(e){}
+}
+function fabWire(){
+  const f = el('fab-scan'); if(!f || f.__fab) return; f.__fab = 1;
+  f.addEventListener('click', function(ev){ if(FAB.moved){ ev.preventDefault(); ev.stopPropagation(); FAB.moved = false } }, true);
+  f.addEventListener('pointerdown', function(ev){
+    if(ev.button && ev.button !== 0) return;
+    const r = f.getBoundingClientRect();
+    FAB.down = true; FAB.moved = false;
+    FAB.sx = ev.clientX; FAB.sy = ev.clientY; FAB.ox = r.left; FAB.oy = r.top;
+    try{ f.setPointerCapture(ev.pointerId); FAB.pid = ev.pointerId }catch(e){}
+    f.classList.add('dragging');
+  });
+  f.addEventListener('pointermove', function(ev){
+    if(!FAB.down) return;
+    const dx = ev.clientX - FAB.sx, dy = ev.clientY - FAB.sy;
+    if(!FAB.moved && (Math.abs(dx) + Math.abs(dy)) < 10) return;   /* لسه بيدوس مش بيسحب */
+    FAB.moved = true;
+    if(ev.cancelable) ev.preventDefault();
+    fabPlace(FAB.ox + dx, FAB.oy + dy, false);
+  });
+  const end = function(){
+    if(!FAB.down) return;
+    FAB.down = false; f.classList.remove('dragging');
+    if(FAB.moved) fabPlace(parseFloat(f.style.left) || 0, parseFloat(f.style.top) || 0, true);
+    try{ if(FAB.pid != null) f.releasePointerCapture(FAB.pid) }catch(e){}
+    FAB.pid = null;
+  };
+  f.addEventListener('pointerup', end);
+  f.addEventListener('pointercancel', end);
+  const reflow = function(){ const r = f.getBoundingClientRect(); if(f.style.top) fabPlace(r.left, r.top, true) };
+  window.addEventListener('resize', reflow);
+  window.addEventListener('orientationchange', function(){ setTimeout(reflow, 300) });
+  fabRestore();
+}
 function fixFab(){
   try{
     const f = el('fab-scan'); if(!f) return;
@@ -3404,7 +3470,8 @@ function shareLabelsPdf(){
 }
 
 /* 👁 أزرار إظهار كلمة السر — بتتظبط مرة واحدة بعد ما الصفحة تتحمّل */
-if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pwEyes); else pwEyes();
+function uiBoot(){ try{ pwEyes() }catch(e){} try{ fabWire() }catch(e){} }
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uiBoot); else uiBoot();
 
 </script>
 </body>
