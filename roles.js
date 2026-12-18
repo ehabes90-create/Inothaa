@@ -8,7 +8,7 @@ const EMPLOYEE_PAGES = ['pg-sales','pg-stock'];
 let ROLE = { role:'owner', name:'', uid:'', username:'' };
 let newRole = 'employee';
 
-const APP_VER = 'v73';
+const APP_VER = 'v74';
 const escH = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let LOGIN_PICK = 'owner';
 function showVer(){
@@ -27,7 +27,9 @@ function roleEmail(u){
   if(!u) return '';
   return u.indexOf('@') > -1 ? u : u.replace(/\s+/g,'') + STAFF_DOMAIN;
 }
-const OWNER_EMAILS = ['ehab_es90@yahoo.com','ahmed@anotha.invalid','mohamed@anotha.invalid'];
+/* إيميل المالك الوحيد اللي بياخد صلاحية من غير سجل: إيميل صاحب المحل.
+   الاتنين القدام (ahmed@ و mohamed@) اتشالوا — بقوا أسماء دخول عادية بسجل زي أي حساب. */
+const OWNER_EMAILS = ['ehab_es90@yahoo.com'];
 const isOwnerEmail = e => OWNER_EMAILS.indexOf(String(e||'').trim().toLowerCase()) > -1;
 // إيميل مالك وسجله لسه مكتوب موظف: بنصلّح سجله لوحده أول ما يفتح التطبيق
 function healOwnerRecord(uid, cur){
