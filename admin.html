@@ -428,7 +428,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v77</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v78</div>
   </div>
 </div>
 
@@ -554,6 +554,13 @@ button.lblrow:active{opacity:.7}
     <div id="obody"></div>
   </div>
 
+  <div class="page" id="pg-review">
+    <div class="pt">⚠️ محتاج مراجعة</div>
+    <div class="ps">بيعات المزامنة ما قدرتش تأكدها. الصنف والكمية والحالة بس — مفيش بيانات عميل.</div>
+    <div id="rvbody"></div>
+    <div class="ps" style="margin-top:1.2rem;line-height:1.8">الحد المعروف: بيعة اتحفظت على موبايل موظف وقفل التطبيق وما فتحوش تاني على النت — دي مش بتوصل هنا. وحساب موقوف ما يقدرش يبعت تقرير. اللي هنا هو اللي السيرفر شافه، مش وعد إن البيعة اتسجلت.</div>
+  </div>
+
   <div class="page" id="pg-staff">
     <div class="pt">👥 الموظفين والحسابات</div>
     <div class="ps">١٣ حساب: ٣ ملاك و١٠ موظفين. الموظف يبيع ويعدّل المخزون بس. وتقدر تعمل حساب واحد لوحده من «إضافة حساب».</div>
@@ -677,6 +684,7 @@ button.lblrow:active{opacity:.7}
       <button class="nb" id="nb-orders" onclick="goPage('pg-orders')" style="width:100%"><span class="ic">🛒</span>الطلبات</button>
       <div class="nbadge" id="obadge"></div>
     </div>
+    <button class="nb" id="nb-review" data-owner-only onclick="goPage('pg-review')" style="display:none"><span class="ic">⚠️</span>مراجعة</button>
     <button class="nb" id="nb-set" onclick="goPage('pg-set')"><span class="ic">⚙️</span>إعدادات</button>
   </div>
 </div>
@@ -780,7 +788,8 @@ function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ re
 const BIO_KEY  = uid => 'ina_bio_' + uid;
 const BIO_SKIP = uid => 'ina_bio_skip_' + uid;
 let BIO = { credId:null, uid:null, busy:false };
-let UNLOCKED = false;      // الجلسة دي اتفتحت (بالبصمة أو بكلمة السر)
+let UNLOCKED = false;
+let ROLE_OFFLINE_AT = 0;   // آخر تحقق من الصلاحية على السيرفر (للفتح من غير نت)      // الجلسة دي اتفتحت (بالبصمة أو بكلمة السر)
 let PERSIST_READY = null;  // وعد setPersistence(LOCAL)
 
 const bioSupported = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && navigator.credentials.get);
@@ -969,6 +978,8 @@ function initFirebase() {
     window._db = firebase.database();
     db.ref('.info/connected').on('value', snap => {
       FB_CONNECTED = snap.val() === true;
+      // أول ما الاتصال يرجع، الأرقام بقت حية — بنعيد رسم الشاشة عشان علامات العمر تختفي
+      try{ if(el('app') && el('app').style.display==='block'){ renderStock(); renderDash() } }catch(e){}
       const dot = el('fbdot'), stat = el('fbstat');
       if(FB_CONNECTED){
         dot && (dot.className='fbdot fbdot-on');
@@ -983,6 +994,75 @@ function initFirebase() {
   } catch(e) { console.warn('FB:', e); }
   }
 
+/* ═══ فتح من غير نت ═══
+   الموظف يقدر يفتح التطبيق وهو مش على النت، بشرطين:
+   ١) الجهاز عليه فتح محلي مسجّل (بصمة) للحساب ده — من غيره مفيش فتح، بنقفل.
+   ٢) آخر تحقق من الصلاحية على السيرفر كان قريب (نافذة التجربة: ٢٤ ساعة).
+   ده مش صلاحية كتابة: القواعد على السيرفر هي اللي بتحكم في أي كتابة. */
+const ROLE_CACHE_KEY='ona_role_v1', ROLE_TTL_MS=24*60*60*1000;
+function roleCacheSave(u,r){
+  try{ if(!u||!r) return; if(r.role!=='owner'&&r.role!=='employee') return;
+    localStorage.setItem(ROLE_CACHE_KEY, JSON.stringify({uid:u.uid, role:r.role, name:r.name||'', username:r.username||'', checkedAt:Date.now()}));
+  }catch(e){}
+}
+function roleCacheGet(u){
+  try{
+    const c=JSON.parse(localStorage.getItem(ROLE_CACHE_KEY)||'null');
+    if(!c||!c.uid||!u||c.uid!==u.uid) return null;
+    if(c.role!=='owner'&&c.role!=='employee') return null;
+    if(!c.checkedAt||(Date.now()-c.checkedAt)>ROLE_TTL_MS) return null;
+    return {role:c.role, name:c.name||'', username:c.username||'', uid:c.uid, offline:true, checkedAt:c.checkedAt};
+  }catch(e){ return null }
+}
+function roleCacheClear(){ try{ localStorage.removeItem(ROLE_CACHE_KEY) }catch(e){} }
+
+/* أقل قدر من البيانات يقدر يبيع بيه: كود واسم وسعر وكمية. مفيش أسماء عملاء ولا مبيعات ولا فلوس. */
+const SNAP_PREFIX='ona_snap_v1_';
+let SNAP_AT=0, snapTimer=null;
+function snapSave(){
+  if(snapTimer) return;
+  snapTimer=setTimeout(function(){
+    snapTimer=null;
+    try{
+      const prods=(DATA.custom||[]).map(function(p){ return {id:p.id, code:p.code||'', name:p.name||'', price:p.price||0, cat:p.cat||'', emoji:p.emoji||'', alertAt:p.alertAt||5} });
+      const st={}; Object.keys(DATA.stock||{}).forEach(function(k){ st[k]=Number(DATA.stock[k])||0 });
+      const s={at:Date.now(), custom:prods, stock:st};
+      localStorage.setItem(SNAP_PREFIX+CUR, JSON.stringify(s)); SNAP_AT=s.at;
+    }catch(e){}
+  }, 800);
+}
+function snapLoad(){
+  try{
+    const s=JSON.parse(localStorage.getItem(SNAP_PREFIX+CUR)||'null');
+    if(!s||!s.at) return false;
+    DATA.custom=s.custom||[]; DATA.stock=s.stock||{};
+    SNAP_AT=s.at; return true;
+  }catch(e){ return false }
+}
+function snapClear(){ try{ Object.keys(localStorage).forEach(function(k){ if(k.indexOf(SNAP_PREFIX)===0) localStorage.removeItem(k) }); SNAP_AT=0 }catch(e){} }
+function snapAgeText(at){
+  try{
+    if(!at) return '';
+    const m=Math.round((Date.now()-at)/60000);
+    if(m<1) return 'دلوقتي';
+    if(m<60) return 'من '+m+' دقيقة';
+    const h=Math.round(m/60); if(h<24) return 'من '+h+' ساعة';
+    return 'من '+Math.round(h/24)+' يوم';
+  }catch(e){ return '' }
+}
+function offlineBar(){
+  const ss=el('sync-status'); if(!ss) return;
+  if(!SNAP_AT) return;
+  ss.innerHTML='<div class="sync-bar err">📴 مفيش نت — بتشوف آخر نسخة من المخزون (آخر تحديث '+snapAgeText(SNAP_AT)+'). أي بيعة بتتحفظ على الموبايل وبتتسجل أول ما النت يرجع.</div>';
+}
+/* السيرفر قال إن الحساب موقوف أو مش موجود: الجهاز بينسى كل حاجة عنه فوراً */
+function revokeLocal(u){
+  roleCacheClear(); snapClear();
+  try{ if(u && u.uid) localStorage.removeItem(BIO_KEY(u.uid)) }catch(e){}
+  try{ toast('الحساب ده موقوف — كلّم صاحب المحل','r') }catch(e){}
+  try{ firebase.auth().signOut() }catch(e){}
+  try{ el('login').style.display='flex'; el('app').style.display='none'; el('branch-sel').style.display='none'; }catch(e){}
+}
 function wireAuth(){
   if(!window.firebase || !firebase.auth) return;
   try{
@@ -991,17 +1071,43 @@ function wireAuth(){
       if(u){
         // نستنى توكن App Check قبل أول قراءة، عشان أول فتحة ما تفشلش لما الفرض يتفتح
         try{ await (window.APPCHECK_READY || Promise.resolve(null)) }catch(e){}
-        const r = await loadRole(u);
+        /* مفيش نت: قراءة الصلاحية من السيرفر بتفضل معلّقة ومش بترجع — فمش بنستناها.
+           بنفتح بآخر صلاحية متحقق منها + الفتح المحلي (البصمة)، وإلا بنقفل. */
+        const netDown = (typeof navigator!=='undefined' && navigator.onLine===false);
+        const cachedRole = () => { const c=roleCacheGet(u); return (c && bioGet(u.uid)) ? c : null };
+        let r=null;
+        if(netDown){
+          r = cachedRole();
+        }else{
+          const slow = new Promise(function(res){ setTimeout(function(){ res('__slow__') }, 5000) });
+          try{ r = await Promise.race([loadRole(u).catch(function(){ return null }), slow]) }catch(e){ r=null }
+          if(r==='__slow__'){
+            // السيرفر بطيء أو النت وقع بعد ما التطبيق فتح: بنفتح من الكاش ونعيد التحقق في الخلفية
+            r = cachedRole();
+            if(r){ loadRole(u).then(function(rr){
+              if(rr && (rr.role==='disabled' || rr.role==='blocked')){ revokeLocal(u) }
+              else if(rr && rr.role){ roleCacheSave(u,rr) }
+            }).catch(function(){}) }
+          }
+        }
+        if(r && r.offline){ ROLE_OFFLINE_AT = r.checkedAt||0 }
+        else if(r && r.role && r.role!=='blocked' && r.role!=='disabled'){ roleCacheSave(u,r) }
+        if(r && (r.role==='disabled' || r.role==='blocked')){ revokeLocal(u) }
         if(!r || r.role === 'disabled' || r.role === 'blocked'){
           el('lerr').textContent = (r && r.role === 'disabled')
             ? 'الحساب ده موقوف — كلّم صاحب المحل'
             : 'مش مسموح — الحساب ده مش متسجل في التطبيق. كلّم صاحب المحل.';
+          if(netDown && !bioGet(u.uid)){ el('lerr').textContent = 'الجهاز ده مفيهوش فتح بالبصمة للحساب ده — سجّل البصمة الأول وأنت متصل.'; }
+          else if(netDown){ el('lerr').textContent = 'مفيش نت — افتح التطبيق أول مرة وأنت متصل، وبعدها سجّل البصمة، وبعد كده تقدر تفتح من غير نت.'; }
           el('lerr').style.display = 'block';
-          try{ firebase.auth().signOut() }catch(e){}
+          // لو السيرفر هو اللي رفض، بنخرج؛ لكن لو المشكلة نت أو بصمة مش متسجلة، بنسيب الجلسة زي ما هي
+          if(r && (r.role==='disabled' || r.role==='blocked')){ try{ firebase.auth().signOut() }catch(e){} }
           return;
         }
         ROLE = r;
         applyRole(); showVer();
+        if(r.offline){ try{ el('lerr').style.display='none' }catch(e){}
+          const st0=el('fbstat'); if(st0){ st0.className='fbconn err'; st0.textContent='📴 مفيش نت — فتحت بالبصمة بصلاحية آخر تحقق ('+snapAgeText(r.checkedAt)+')'; } }
         BIO.uid = u.uid;
         // لو فيه بصمة متسجلة على الجهاز ده، مفيش حاجة بتظهر قبل ما البصمة تتأكد
         if(!UNLOCKED && bioGet(u.uid)){ showBioLock(); return; }
@@ -1249,7 +1355,7 @@ const rpush = (path,val) => ref(path).push(val);
 const rdel  = path => ref(path).remove();
 
 // In-memory cache (updated by listeners)
-let DATA = { stock:{}, sales:[], txns:[], creds:[], obligs:[], orders:[], custom:[], stocklog:[] };
+let DATA = { stock:{}, sales:[], txns:[], creds:[], obligs:[], orders:[], custom:[], stocklog:[], pending:[], meta:{} };
 let DATA_READY = false;   // أول ما تيجي أول دفعة مبيعات من Firebase
 function loadingBar(){ return DATA_READY ? '' : '<div class="loadbar">⏳ بيحمّل بيانات المحل… الأرقام لسه مش نهائية</div>' }
 
@@ -1367,7 +1473,12 @@ function enterBranch(br){
   CUR=br;
   el('branch-sel').style.display='none';
   el('app').style.display='block';
-  applyBranding(); attachListeners(); initApp(); applyRole();
+  applyBranding();
+  // بنعرض آخر نسخة محفوظة فوراً، وأول ما تيجي بيانات السيرفر بتحل مكانها
+  snapLoad();
+  attachListeners(); initApp(); applyRole();
+  try{ renderStock(); renderDash() }catch(e){}
+  if(SNAP_AT) setTimeout(offlineBar, 1200);
   try{ const sl=el('shop-link'); if(sl) sl.style.display=(ROLE&&ROLE.role==='owner')?'inline-block':'none' }catch(e){}
   if(ROLE.role==='employee') goPage('pg-sales');
 }
@@ -1383,6 +1494,7 @@ function applyBranding(){
 }
 function updateSyncBar(){
   const ss=el('sync-status');if(!ss)return;
+  if(!FB_CONNECTED && SNAP_AT){ offlineBar(); return }
   ss.innerHTML=FB_CONNECTED?
     `<div class="sync-bar">🟢 متصل بـ Firebase — أي تعديل في المخزون يظهر على الموقع فوراً</div>`:
     `<div class="sync-bar err">🔴 غير متصل — التعديلات ستُزامَن عند عودة الإنترنت</div>`;
@@ -1398,8 +1510,48 @@ function chgPass(){const p=el('pn').value||'';if(p.length<8){toast('كلمة ا�
 // ══════════════════════════════════════════
 //  NAV
 // ══════════════════════════════════════════
-const navMap={'pg-dash':'nb-dash','pg-sales':'nb-sales','pg-stock':'nb-stock','pg-acc':'nb-acc','pg-orders':'nb-orders','pg-set':'nb-set','pg-month':'nb-month'};
-const rendMap={'pg-set':()=>showUid(),'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>{renderStock();stockFocus()},'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff(),'pg-month':()=>renderMonth()};
+const navMap={'pg-dash':'nb-dash','pg-sales':'nb-sales','pg-stock':'nb-stock','pg-acc':'nb-acc','pg-orders':'nb-orders','pg-set':'nb-set','pg-month':'nb-month','pg-review':'nb-review'};
+function reviewRows(){
+  return (DATA.pending||[]).filter(function(x){ return x && x.clientId })
+    .sort(function(a,b){ return (b.lastTryAt||b.ts||0)-(a.lastTryAt||a.ts||0) });
+}
+function reviewLanded(x){
+  return (DATA.sales||[]).some(function(s){ return String(s._key)===String(x.clientId) });
+}
+function updateReviewBadge(){
+  const b=el('nb-review'); if(!b) return;
+  const n=reviewRows().length;
+  if(ROLE && ROLE.role==='owner' && n>0){ b.style.display=''; b.innerHTML='<span class="ic">⚠️</span>مراجعة '+fmt(n) }
+  else { b.style.display='none'; b.innerHTML='<span class="ic">⚠️</span>مراجعة' }
+  if(el('pg-review') && el('pg-review').classList.contains('active')) renderReview();
+}
+function renderReview(){
+  const box=el('rvbody'); if(!box) return;
+  if(!(ROLE && ROLE.role==='owner')){ box.innerHTML=''; return }
+  const list=reviewRows();
+  if(!list.length){ box.innerHTML='<div class="ps" style="text-align:center;padding:2rem 0">✅ مفيش حاجة محتاجة مراجعة</div>'; return }
+  box.innerHTML=list.map(function(x){
+    const landed=reviewLanded(x);
+    const st=landed?'<span style="color:#0E5F4A;font-weight:800">✅ اتسجلت في السجل — امسحها</span>'
+                   :'<span style="color:#B3261E;font-weight:800">⏳ لسه مش متسجلة</span>';
+    const when=(function(){ try{ return new Date(x.lastTryAt||x.ts).toLocaleString('ar-EG',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) }catch(e){ return '' } })();
+    return '<div class="card" style="margin-bottom:.6rem">'
+      +'<div style="display:flex;justify-content:space-between;gap:.5rem;align-items:flex-start">'
+      +'<div style="font-weight:800">'+(esc?esc(x.name||'صنف'):(x.name||'صنف'))+'</div>'
+      +'<div style="font-size:.78rem;opacity:.7;white-space:nowrap">'+when+'</div></div>'
+      +'<div style="margin:.35rem 0;font-size:.9rem">الكمية: <b>'+fmt(x.qty||0)+'</b>'
+      +(x.amount?' &nbsp;•&nbsp; '+fmt(x.amount)+' ج':'')+'</div>'
+      +'<div style="font-size:.84rem;margin-bottom:.5rem">'+st+'</div>'
+      +'<button class="btn btn-soft" style="font-size:.8rem;padding:.4rem .8rem" onclick="reviewClear(\''+String(x.clientId).replace(/'/g,'')+'\')">تمت المراجعة — امسح</button>'
+      +'</div>';
+  }).join('');
+}
+async function reviewClear(id){
+  if(!(ROLE && ROLE.role==='owner')) return;
+  try{ await db.ref(CUR+'/pending/'+id).remove(); toast('✅ اتشالت من المراجعة','g') }
+  catch(e){ toast('مش قادر أمسحها — جرب تاني','r') }
+}
+const rendMap={'pg-set':()=>showUid(),'pg-dash':()=>renderDash(),'pg-sales':()=>renderSales(),'pg-stock':()=>{renderStock();stockFocus()},'pg-acc':()=>renderAcc(),'pg-orders':()=>renderOrders(),'pg-staff':()=>renderStaff(),'pg-month':()=>renderMonth(),'pg-review':()=>renderReview()};
 function refreshBoundCount(){
   const n=el('lbl-bound-n'); if(n) n.textContent=String(boundLabelCodes().length);
 }
@@ -1590,14 +1742,120 @@ function pickProd(id){
 }
 function autoFillS(){const id=el('sp')?.value;if(!id)return;const p=allP().find(x=>x.id==id);if(!p)return;el('sd').value=p.name;el('spr').value=p.price;updTotal()}
 function updTotal(){const pr=parseFloat(el('spr')?.value)||0,qty=parseInt(el('sq')?.value)||1;const tp=el('stot'),tv=el('stotv');if(tp&&tv){tp.style.display=pr>0?'block':'none';tv.textContent=`الإجمالي: ${fmt(pr*qty)} جنيه`}}
+/* بيعات محفوظة على الموبايل لحد ما السيرفر يأكّدها: السجل بيتكتب مرة واحدة على مفتاح ثابت،
+   والتأكيد بييجي من قراءة السجل نفسه. ٤٠١ معناها «مش عارف» — مش «مش متسجل». */
+const OB_DB='ona_outbox_v2', OB_STORE='sales';
+let OB={open:null, syncing:false};
+function obOpen(){
+  if(OB.open) return OB.open;
+  OB.open=new Promise(function(res,rej){
+    try{ const r=indexedDB.open(OB_DB,1);
+      r.onupgradeneeded=function(){ const d=r.result; if(!d.objectStoreNames.contains(OB_STORE)) d.createObjectStore(OB_STORE,{keyPath:'clientId'}) };
+      r.onsuccess=function(){ res(r.result) }; r.onerror=function(){ rej(r.error) };
+    }catch(e){ rej(e) }
+  });
+  return OB.open;
+}
+function obStore(mode){ return obOpen().then(function(d){ return d.transaction(OB_STORE,mode).objectStore(OB_STORE) }) }
+function obPut(item){ return obStore('readwrite').then(function(st){ return new Promise(function(res,rej){ const q=st.put(item); q.onsuccess=function(){res(item)}; q.onerror=function(){rej(q.error)} }) }) }
+function obDel(id){ return obStore('readwrite').then(function(st){ return new Promise(function(res,rej){ const q=st.delete(id); q.onsuccess=function(){res(true)}; q.onerror=function(){rej(q.error)} }) }) }
+function obAll(){ return obStore('readonly').then(function(st){ return new Promise(function(res,rej){ const q=st.getAll(); q.onsuccess=function(){res(q.result||[])}; q.onerror=function(){rej(q.error)} }) }).catch(function(){ return [] }) }
+function obMine(){ return obAll().then(function(l){ return l.filter(function(x){ return x.branch===CUR }) }) }
+function saleId(){ return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,7) }
+function obPayload(it){
+  return { ts:it.ts, dateStr:it.dateStr, desc:it.desc, price:it.price, qty:it.qty, amount:it.amount,
+    type:it.type, pay:it.pay||'cash', client:'', note:'', prodId:it.prodId||'', by:it.by, clientId:it.clientId, offline:true };
+}
+async function obConfirm(it){
+  try{
+    const snap=await db.ref(`${it.branch}/sales/${it.clientId}`).once('value');
+    const v=snap.val();
+    if(!v){ try{ window.__confWhy={noRecord:it.clientId} }catch(_){}; return false }
+    /* المفتاح هو المسار نفسه: السجل ما يتعدلش بعد إنشائه، فاللي على المسار ده بنفس الصاحب
+       ونفس الصنف والكمية هو البيعة دي. الوقت مش شرط — ممكن يتغير في المحاولة الجديدة. */
+    const ok=v.by===it.by && String(v.prodId)===String(it.prodId||'') && Number(v.qty)===Number(it.qty);
+    if(!ok){ try{ window.__confWhy={v:{by:v.by,ts:v.ts,prodId:v.prodId,qty:v.qty}, it:{by:it.by,ts:it.ts,prodId:it.prodId,qty:it.qty}} }catch(_){} }
+    return ok;
+  }catch(e){ try{ window.__confWhy={err:(e&&(e.code||e.message))||String(e)} }catch(_){}; return false }
+}
+async function obSubmit(it){
+  let sent=false;
+  try{ await db.ref(`${it.branch}/sales/${it.clientId}`).set(obPayload(it)); sent=true }catch(e){ sent=false; try{ window.__saleErr = (e && (e.code||e.message)) || String(e) }catch(_){} }
+  const ok=await obConfirm(it);
+  if(ok){ await obDel(it.clientId); return 'confirmed' }
+  await obPut(Object.assign({},it,{status:'unconfirmed'}));
+  await obReport(it);
+  return 'unconfirmed';
+}
+/* البيعة اللي المزامنة ما قدرتش تأكدها بتتبعت للمالك في «محتاج مراجعة»:
+   صنف وكمية وحالة بس — مفيش اسم عميل ولا ملاحظات. نفس المفتاح كل مرة، فمفيش تكرار. */
+async function obReport(it){
+  try{
+    await db.ref(`${it.branch}/pending/${it.clientId}`).set({
+      ts:it.ts||Date.now(), dateStr:it.dateStr||'', prodId:String(it.prodId||''), name:it.desc||'',
+      qty:Number(it.qty)||1, amount:Number(it.amount)||0, type:it.type||'sale',
+      by:it.by||'', clientId:it.clientId, status:'unconfirmed', lastTryAt:Date.now()
+    });
+    return true;
+  }catch(e){ try{ window.__obErr = (e && (e.code||e.message)) || String(e) }catch(_){}; return false }
+}
+async function obSync(manual){
+  if(OB.syncing) return {busy:true};
+  if(typeof FB_CONNECTED!=='undefined' && !FB_CONNECTED) return {offline:true};
+  OB.syncing=true; let done=0, left=0;
+  try{
+    const me=(ROLE&&ROLE.uid)||'';
+    const list=(await obAll()).sort(function(a,b){ return (a.ts||0)-(b.ts||0) });
+    for(const it of list){
+      /* البيعة بتتبعت لفرعها هي، مش لفرع الشاشة المفتوحة — عشان تتسجل أول ما التطبيق يتفتح
+         حتى لو الموظف لسه ما اختارش فرع. */
+      if(!it.branch) continue;
+      if(!me || it.by!==me) continue;   // بيعات حد تاني ما تتبعتش من الحساب ده
+      if(typeof FB_CONNECTED!=='undefined' && !FB_CONNECTED) break;
+      const r=await obSubmit(it);
+      if(r==='confirmed'){ done++; try{ await db.ref(`${it.branch}/pending/${it.clientId}`).remove() }catch(e){} } else left++;
+    }
+  } finally { OB.syncing=false }
+  if(done) toast(done===1?'✅ البيعة المعلّقة اتسجلت':'✅ '+fmt(done)+' بيعة معلّقة اتسجلت','g');
+  else if(manual && left) toast('لسه فيه بيعات مستنية — السيرفر ما أكّدهاش','r');
+  try{ if(el('pg-sales') && el('pg-sales').classList.contains('active')) renderSales() }catch(e){}
+  return {done:done, left:left};
+}
+function obInstall(){
+  /* لو الاتصال مش جاهز لحظة التحميل، بنعيد المحاولة — من غير كده المزامنة التلقائية ما بتتركبش خالص */
+  const wireConn = function(){
+    try{ if(!db || !db.ref) return false;
+      db.ref('.info/connected').on('value', function(s){ if(s.val()===true){ obSync(false); updateSyncBar() } });
+      return true;
+    }catch(e){ return false }
+  };
+  if(!wireConn()){ let tries=0; const t=setInterval(function(){ if(wireConn()||++tries>20) clearInterval(t) }, 1500) }
+  // شبكة أمان: لو فيه حاجة مستنية والاتصال شغال، بنحاول كل ٤٥ ثانية
+  setInterval(function(){ try{ if(FB_CONNECTED) obSync(false) }catch(e){} }, 45000);
+  window.addEventListener('online', function(){ obSync(false); updateSyncBar();
+    // رجع النت: بنعيد قراءة الصلاحية من السيرفر — لو موقوف بنقفل الجهاز فوراً
+    try{ const u=firebase.auth().currentUser; if(u) loadRole(u).then(function(r){
+      if(r&&(r.role==='disabled'||r.role==='blocked')){ revokeLocal(u) }
+      else if(r&&r.role){ roleCacheSave(u,r) }
+    }).catch(function(){}) }catch(e){} });
+  setTimeout(function(){ obSync(false) }, 4000);
+  setTimeout(function(){ obSync(false) }, 12000);
+}
 async function recordSale(){
   const desc=el('sd')?.value.trim(),price=parseFloat(el('spr')?.value),qty=parseInt(el('sq')?.value)||1;
   const client=el('sc')?.value.trim(),note=el('sn2')?.value.trim(),prodId=el('sp')?.value,type=sType;
   if(!desc){toast('أدخل وصف البيع','r');return}if(!price||price<=0){toast('أدخل سعر صحيح','r');return}if(type==='credit'&&!client){toast('أدخل اسم العميل','r');return}
   if(!prodId && !confirm('البيع ده مش مربوط بصنف من المخزون — الكمية مش هتتخصم من المخزون.\n\nتحب تكمّل؟')) return;
   const amount=price*qty;
-  const sale={ts:ts(),dateStr:dStr(),desc,price,qty,amount,type,pay:(type==='credit'?'':sPay),client:client||'',note:note||'',prodId:prodId||''};
-  await rpush('sales',sale);
+  /* الحفظ على الموبايل الأول، والتأكيد من السيرفر بعدين. مفيش اسم عميل ولا ملاحظات في السجل المحلي */
+  const item={clientId:saleId(), branch:CUR, ts:ts(), dateStr:dStr(), desc:desc, price:price, qty:qty, amount:amount,
+    type:type, pay:(type==='credit'?'':sPay), prodId:prodId||'', by:(ROLE&&ROLE.uid)||'', status:'pending'};
+  try{ await obPut(item) }catch(e){}
+  const off=(typeof FB_CONNECTED!=='undefined' && !FB_CONNECTED) || (typeof navigator!=='undefined' && navigator.onLine===false);
+  if(off){ toast('⏳ اتحفظت على الموبايل — هتتسجل أول ما النت يرجع','g'); sPay='cash'; sTab=0; renderSales(); return }
+  const res=await obSubmit(item);
+  if(res==='confirmed'){ sPay='cash'; sTab=0; renderSales(); toast(`✅ تم — ${fmt(amount)} ج`,'g'); return }
+  toast('⏳ اتحفظت على الموبايل — لسه ما اتأكدتش من السيرفر','r'); sPay='cash'; sTab=0; renderSales(); return;
   if(prodId){
     const curQ=(await rget(`stock/${prodId}`))||0;
     const newQ=type!=='return'?Math.max(0,curQ-qty):curQ+qty;
@@ -1783,7 +2041,24 @@ function showLabelQr(code, prodId){
   document.body.appendChild(box);
 }
 
-function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${(p.imgs&&p.imgs.length)?'<img class="semimg" data-pimg="'+esc(p.imgs[0])+'" alt="">':esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${Number(p.price)>0?fmt(p.price)+' ج':'<b style="color:#B3261E">مسودة — من غير سعر بيع</b>'}${(ROLE&&ROLE.role==='owner'&&Number(p.cost)>0)?` · شراء ${fmt(p.cost)} ج${Number(p.price)>0?` · مكسب ${fmt(p.price-p.cost)} ج`:''}`:''} · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
+/* كل رقم مخزون بيقول عمره: وهو متصل الرقم حي، ومن غير نت بنقول آخر مرة اتغير فيها */
+function stockAgeOf(p){
+  if(FB_CONNECTED) return 0;
+  try{
+    const m=(DATA.meta&&DATA.meta.stockAt)||{};
+    const at=Number(m[p.id])||SNAP_AT||0;
+    return at ? (Date.now()-at) : 0;
+  }catch(e){ return 0 }
+}
+function staleChip(p){
+  const age=stockAgeOf(p);
+  if(!age) return '';
+  const txt = age < 3600000 ? 'من '+Math.max(1,Math.round(age/60000))+' دقيقة'
+            : age < 86400000 ? 'من '+Math.round(age/3600000)+' ساعة'
+            : 'من '+Math.round(age/86400000)+' يوم';
+  return '<div class="sunit stale" style="color:#B3261E;font-weight:700">⏱ '+txt+'</div>';
+}
+function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${(p.imgs&&p.imgs.length)?'<img class="semimg" data-pimg="'+esc(p.imgs[0])+'" alt="">':esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${Number(p.price)>0?fmt(p.price)+' ج':'<b style="color:#B3261E">مسودة — من غير سعر بيع</b>'}${(ROLE&&ROLE.role==='owner'&&Number(p.cost)>0)?` · شراء ${fmt(p.cost)} ج${Number(p.price)>0?` · مكسب ${fmt(p.price-p.cost)} ج`:''}`:''} · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}${staleChip(p)}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
 // كل تعديل يدوي على المخزون بيتسجل في سجل الحركة بنفس شكل سطر المرتجع
 async function logStockMove(p, before, after){
   // بنسجّل لكل الحسابات. لو القواعد المنشورة لسه مش سامحة للموظف، الكتابة بترجع مرفوضة
@@ -2313,7 +2588,8 @@ function attachListeners(){
   LISTEN_FAILED={};window.__listenToasted=false;renderListenBar();
   const listen=(path,key,transform)=>{
     const r=db.ref(`${CUR}/${path}`);
-    const fn=snap=>{listenOk(key);const v=snap.val();DATA[key]=transform?transform(v):(v||[]);if(el('pg-'+({sales:'sales',txns:'acc',creds:'acc',obligs:'acc',orders:'orders',stock:'stock',custom:'stock',stocklog:'stock'}[key]||'dash'))?.classList.contains('active'))({sales:renderSales,txns:renderAcc,creds:renderAcc,obligs:renderAcc,orders:()=>{renderOrders();checkNotifs()},stock:renderStock,custom:renderStock,stocklog:renderStock}[key]||renderDash)();renderDash();};
+    const fn=snap=>{listenOk(key);const v=snap.val();DATA[key]=transform?transform(v):(v||[]);
+      if(key==='stock'||key==='custom') snapSave();if(el('pg-'+({sales:'sales',txns:'acc',creds:'acc',obligs:'acc',orders:'orders',stock:'stock',custom:'stock',stocklog:'stock'}[key]||'dash'))?.classList.contains('active'))({sales:renderSales,txns:renderAcc,creds:renderAcc,obligs:renderAcc,orders:()=>{renderOrders();checkNotifs()},stock:renderStock,custom:renderStock,stocklog:renderStock}[key]||renderDash)();renderDash();};
     r.on('value',fn,e=>listenFail(key,e));listeners.push(()=>r.off('value',fn));
   };
   // نفس القاعدة: الموظف بيقرا stock و creds و custom بس
@@ -2326,6 +2602,9 @@ function attachListeners(){
   if(canRead('orders')) listen('orders','orders',v=>fixKeys(v));
   if(canRead('custom')) listen('custom','custom',v=>fixKeys(v));
   if(canRead('stocklog')) listen('stocklog','stocklog',v=>fixKeys(v));
+  // المالك بس: اللي المزامنة ما أكدتوش
+  listen('meta','meta',v=>v||{});   // وقت آخر تحديث لكل صنف — الموظف مسموح له يقراه
+  if(ROLE && ROLE.role==='owner') listen('pending','pending',v=>{ const l=v?Object.values(v):[]; setTimeout(function(){ try{ updateReviewBadge() }catch(e){} },0); return l });
 
   if(ROLE&&ROLE.role!=='owner') DATA_READY=true;
   DEF_PRODS().forEach(async p=>{const s=await rget(`stock/${p.id}`);if(s===null)rset(`stock/${p.id}`,100)});
@@ -3073,7 +3352,7 @@ async function commitScanSale(){
     try{
       // type بيفضل cash (ده اللي القواعد المنشورة بتقبله) — طريقة الدفع في pay ومتكررة في method
       const szLabel=normSize(x.size), colLabel=String(x.color||'').trim();
-      await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name+(pickNote(x)?' — '+pickNote(x):''),size:szLabel,color:colLabel,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type:'cash',pay,method:pay,client:'',note:'QR '+labelIdOf(x.p),prodId:x.p.id});
+      await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name+(pickNote(x)?' — '+pickNote(x):''),size:szLabel,color:colLabel,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type:'cash',pay,method:pay,client:'',note:'QR '+labelIdOf(x.p),prodId:x.p.id,by:(ROLE&&ROLE.uid)||''});
       const curQ=(await rget(`stock/${x.p.id}`))||0;
       const newQ=Math.max(0,curQ-x.q);
       await rset(`stock/${x.p.id}`, newQ);
@@ -3211,7 +3490,7 @@ async function recordSaleMulti(){
   if(type==='credit' && !client){ toast('أدخل اسم العميل','r'); return }
   const total=scanTotal();
   for(const x of items){
-    await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type,pay:(type==='credit'?'':sPay),client,note:note||('QR '+codeOf(x.p)),prodId:x.p.id});
+    await rpush('sales',{ts:ts(),dateStr:dStr(),desc:x.p.name,price:x.p.price,qty:x.q,amount:x.p.price*x.q,type,pay:(type==='credit'?'':sPay),client,note:note||('QR '+codeOf(x.p)),prodId:x.p.id,by:(ROLE&&ROLE.uid)||''});
     const curQ=(await rget(`stock/${x.p.id}`))||0;
     const newQ = type!=='return' ? Math.max(0,curQ-x.q) : curQ+x.q;
     await rset(`stock/${x.p.id}`, newQ);
@@ -3663,7 +3942,7 @@ function shareLabelsPdf(){
 }
 
 /* 👁 أزرار إظهار كلمة السر — بتتظبط مرة واحدة بعد ما الصفحة تتحمّل */
-function uiBoot(){ try{ pwEyes() }catch(e){} try{ fabWire() }catch(e){} try{ backInstall() }catch(e){} try{ draftInstall() }catch(e){} }
+function uiBoot(){ try{ obInstall() }catch(e){} try{ pwEyes() }catch(e){} try{ fabWire() }catch(e){} try{ backInstall() }catch(e){} try{ draftInstall() }catch(e){} }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', uiBoot); else uiBoot();
 
 </script>
