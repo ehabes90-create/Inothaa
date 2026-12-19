@@ -428,7 +428,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v75</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v76</div>
   </div>
 </div>
 
@@ -2756,6 +2756,11 @@ function scanIntoLabel(){
   if(!el('n-lblcode')) return;
   openScan('label');
 }
+/* مسح الملصق من شاشة تعديل المنتج: بيكتب الكود في الخانة بس — مفيش ربط ولا حفظ غير لما يدوس «حفظ» */
+function scanIntoEditLabel(){
+  if(!el('pe-lblcode')) return;
+  openScan('editlabel');
+}
 function onCode(raw, manual){
   const c=normCode(raw), now=Date.now();
   if(!manual && c===scanLast && now-scanLastAt<1500) return;
@@ -2765,6 +2770,13 @@ function onCode(raw, manual){
     const hint=el('n-lblhint'); if(hint) hint.textContent='الكود: '+c+' — هيتقيد بالصنف لما تحفظ.';
     scanLast=c; scanLastAt=now;
     closeScan(); toast('📷 الكود: '+c,'g');
+    return;
+  }
+  if(scanMode==='editlabel'){
+    const f=el('pe-lblcode');
+    if(f){ f.value=c; }
+    scanLast=c; scanLastAt=now;
+    closeScan(); toast('📷 الكود: '+c+' — هيتقيد لما تدوس «حفظ»','g');
     return;
   }
   const hit=resolveScan(raw);
@@ -2805,9 +2817,10 @@ function editProd(id){
     <div class="fg" style="background:var(--bg);border:1px solid var(--b);border-radius:12px;padding:.6rem">
       <label class="fl">🏷️ ملصق الصنف</label>
       <div id="pe-lbl" style="font-family:monospace;font-size:.8rem;font-weight:700;margin-bottom:.45rem">${labelCodeOf(p) ? 'مربوط بـ ' + esc(labelCodeOf(p)) : 'من غير ملصق'}</div>
-      <div class="frow" style="align-items:flex-end">
-        <div class="fg" style="margin:0"><input class="fi" id="pe-lblcode" placeholder="اكتب كود الملصق: ONO-0019" dir="ltr" autocapitalize="characters"></div>
-        <div class="fg" style="margin:0;flex:0 0 auto"><button class="btn btn-gold" style="min-height:0;padding:.55rem .8rem" data-k="${esc(p.id)}" onclick="bindLabelTo(this.dataset.k)">اربط</button></div>
+      <div class="fg" style="margin:0"><input class="fi" id="pe-lblcode" placeholder="اكتب أو امسح: ONO-0019" dir="ltr" autocapitalize="characters"></div>
+      <div class="frow" style="margin-top:.45rem">
+        <div class="fg" style="margin:0"><button type="button" class="btn btn-out" style="min-height:0;padding:.55rem .7rem" onclick="scanIntoEditLabel()">📷 مسح</button></div>
+        <div class="fg" style="margin:0"><button class="btn btn-gold" style="min-height:0;padding:.55rem .8rem" data-k="${esc(p.id)}" onclick="bindLabelTo(this.dataset.k)">اربط</button></div>
       </div>
       ${labelCodeOf(p) ? `<button class="btn btn-out" style="margin-top:.45rem;color:#B3261E;border-color:#B3261E" data-k="${esc(p.id)}" data-c="${esc(labelCodeOf(p))}" onclick="unbindLabel(this.dataset.k,this.dataset.c)">✂️ افصل الملصق</button>` : ''}
     </div>
@@ -2882,8 +2895,18 @@ async function saveProdEdit(id){
       await db.ref(`${CUR}/custom/${META_KEY}`).update({name:META_KEY, ['edits/'+id]:patch});
       optimisticMeta('edits', id, patch);
     }
+    /* الملصق اللي اتمسح أو اتكتب بيتقيد في نفس الحفظة */
+    let lblNote='', lblBad=false;
+    const lblWanted = normCode(el('pe-lblcode')?.value||'');
+    if(lblWanted && lblWanted !== normCode(labelCodeOf(p))){
+      try{
+        const rb = await bindLabelObj(Object.assign({}, p, patch), lblWanted);
+        if(rb.ok) lblNote = ' — والملصق '+rb.code;
+        else { lblBad = true; lblNote = rb.owner ? (' — بس الملصق '+lblWanted+' مربوط بـ «'+rb.owner+'»') : (' — بس الملصق مش اتربط'); }
+      }catch(e){ lblBad = true; lblNote = ' — بس الملصق مش اتربط' }
+    }
     closeProdEdit();
-    toast(patch.price>0 ? '✅ اتعدّل' : '📝 اتحفظ كمسودة — مش هيظهر في المتجر غير لما تكتب سعر البيع','g');
+    toast((patch.price>0 ? '✅ اتعدّل' : '📝 اتحفظ كمسودة — مش هيظهر في المتجر غير لما تكتب سعر البيع') + lblNote, lblBad ? 'r' : 'g');
     renderStock();
     syncPublicLabels(Object.assign({}, p, patch)); syncPublicCatalog(Object.assign({}, p, patch));
     setTimeout(function(){ syncPublicIndex() }, 1800);
