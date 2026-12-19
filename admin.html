@@ -428,7 +428,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v74</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v75</div>
   </div>
 </div>
 
@@ -1676,6 +1676,19 @@ function renderStock(){
   if(iTab===1){ renderFormPicks(); navHeight(); try{ draftRestore() }catch(e){} }
   fixFab();
 }
+/* أرقام عربية → لاتينية، وتقطيع الأرقام لكلمات مستقلة.
+   البحث برقم الموديل بيطابق الرقم بالظبط: 35 مش بتلاقي 135 ولا 350. */
+const AR2LAT = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+function toLatinDigits(s){ return String(s==null?'':s).replace(/[٠-٩]/g, function(d){ return AR2LAT[d] }); }
+function stripLeadZeros(s){ return String(s||'').replace(/^0+(?=\d)/,''); }
+function numTokens(s){ return (toLatinDigits(s).match(/\d+/g)||[]).map(stripLeadZeros); }
+function isNumericQuery(q){ return /^\d+$/.test(toLatinDigits(String(q||'')).trim()); }
+/* مطابقة رقم الموديل: الرقم لازم يكون كلمة كاملة في الاسم أو الكود */
+function numMatch(p, q){
+  const want = stripLeadZeros(toLatinDigits(String(q||'')).trim());
+  if(!want) return false;
+  return numTokens(String(p.name||'') + ' ' + String(codeOf(p)||'')).indexOf(want) > -1;
+}
 function stockFiltered(){
   const stock=DATA.stock||{},prods=allP(),q=stockQ.trim();
   let f = sFilter==='all' ? prods
@@ -1683,7 +1696,11 @@ function stockFiltered(){
     : sFilter==='low' ? prods.filter(p=>{const qq=(stock[p.id]||0);return qq>0&&qq<=(p.alertAt||5)})
     : sFilter==='ok' ? prods.filter(p=>(stock[p.id]||0)>(p.alertAt||5))
     : prods.filter(p=>p.cat===sFilter);
-  if(q) f=f.filter(p=>p.name.includes(q)||p.cat.includes(q)||normCode(codeOf(p)).includes(normCode(q)));
+  if(q){
+    /* رقم لوحده = موديل: مطابقة كلمة كاملة. أي حاجة فيها حروف أو شرطة مائلة = بحث عادي زي الأول */
+    if(isNumericQuery(q)) f=f.filter(p=>numMatch(p,q));
+    else f=f.filter(p=>p.name.includes(q)||p.cat.includes(q)||normCode(codeOf(p)).includes(normCode(q)));
+  }
   return f;
 }
 /* سكانر الباركود: Enter على نتيجة واحدة يفتح الصنف ويحط المؤشر على خانة الكمية */
