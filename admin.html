@@ -429,7 +429,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v81</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v82</div>
   </div>
 </div>
 
@@ -1661,12 +1661,13 @@ function renderSales(){
     <div class="card"><div class="ctitle">📊 آخر 6 شهور</div><div class="chart">${md.map(m=>{const h=Math.max(3,Math.round(m.val/mx*100));return`<div class="bc"><div class="bv">${m.val>0?(m.val/1000).toFixed(0)+'k':''}</div><div class="bw"><div class="b bgold" style="height:${h}%"></div></div><div class="bl2">${m.lbl}</div></div>`}).join('')}</div></div>
     <div class="card"><div class="ctitle">آخر العمليات</div>${!f.length?'<p style="color:var(--t3);font-size:.8rem;text-align:center;padding:1rem">لا توجد مبيعات</p>':f.slice(-6).reverse().map(s=>`<div class="tr t${s.type==='cash'?'i':s.type==='credit'?'c':'e'}"><div class="tic">${s.type==='cash'?'💵':s.type==='credit'?'📒':'🔄'}</div><div class="tin"><div class="td">${esc(s.desc)}</div><div class="tm">${esc(s.dateStr)}${s.client?' · '+esc(s.client):''}</div></div><div class="ta">${s.type==='return'?'-':''}${fmt(s.amount)} ج</div></div>`).join('')}</div>`;
   } else if(sTab===1){
+    pqLimit=24;
     const prods=allP(),stock=DATA.stock||{};
     html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">تسجيل بيع جديد</div>
     <div class="fg"><label class="fl">📌 نوع العملية</label><div class="tg"><button class="to2 tcash sel" id="st-cash" onclick="setSType('cash')">💵<br>مدفوع</button><button class="to2 tcred" id="st-cred" onclick="setSType('credit')">📒<br>آجل</button><button class="to2 tret" id="st-ret" onclick="setSType('return')">🔄<br>مرتجع</button></div></div>
     <div class="fg" id="paygrp"><label class="fl" id="paylbl">💳 الفلوس اتقبضت إزاي؟</label><div class="tg pay4">${PAY_KEYS.map(k=>`<button class="to2 tpay${sPay===k?' sel':''}" id="sp-${k}" onclick="setSPay('${k}')">${PAY_ICONS[k]}<br>${PAY_LABELS[k]}</button>`).join('')}</div></div>
     <div class="fg"><label class="fl">🔗 اختر الصنف</label>
-    <input class="fi" id="pq" placeholder="🔍 ابحث بالاسم أو الكود..." oninput="renderProdPick()" autocomplete="off">
+    <input class="fi" id="pq" placeholder="🔍 ابحث بالاسم أو الكود..." oninput="pqReset()" autocomplete="off">
     <input type="hidden" id="sp" value="">
     <div class="pgrid2" id="pgrid"></div></div>
     <div class="fg"><label class="fl">📝 وصف البيع *</label><input class="fi" id="sd" placeholder="فستان سواريه ذهبي"></div>
@@ -1724,15 +1725,22 @@ function setSType(t){sType=t;['cash','cred','ret'].forEach(x=>{const b=el('st-'+
   if(pl) pl.textContent = t==='return' ? '💳 الفلوس رجعت إزاي؟' : '💳 الفلوس اتقبضت إزاي؟';
 }
 function setSPay(p){sPay=PAY_KEYS.indexOf(p)>-1?p:'cash';PAY_KEYS.forEach(k=>{const b=el('sp-'+k);if(b)b.className='to2 tpay'+(sPay===k?' sel':'')})}
+let pqLimit=24;
+function pqReset(){ pqLimit=24; renderProdPick() }
+function pqMore(){ pqLimit+=24; renderProdPick() }
 function renderProdPick(){
   const box=el('pgrid'); if(!box) return;
   const stock=DATA.stock||{}, sel=el('sp')?.value||'';
   const raw=(el('pq')?.value||'').trim(), q=normCode(raw);
   const list=allP().filter(p=>!q || String(p.name).indexOf(raw)>-1 || normCode(p.name).indexOf(q)>-1 || normCode(codeOf(p)).indexOf(q)>-1 || String(p.cat||'').indexOf(raw)>-1);
-  box.innerHTML = list.length ? list.map(p=>{
+  const si=list.findIndex(function(p){ return String(p.id)===String(sel) });
+  if(si>=pqLimit) pqLimit=Math.ceil((si+1)/24)*24;
+  const shown=list.slice(0,pqLimit);
+  box.innerHTML = list.length ? shown.map(p=>{
     const qty=stock[p.id]||0;
     return `<button class="pcell${sel===p.id?' sel':''}" data-k="${esc(p.id)}" onclick="pickProd(this.dataset.k)"><span class="pe">${esc(p.emoji)}</span><span class="pn">${esc(p.name)}</span><span class="pp">${fmt(p.price)} ج</span><span class="pst${qty<=0?' out':''}">${qty>0?'متبقي '+qty:'نفذ'}</span></button>`;
-  }).join('') : '<div class="pnone">مفيش صنف بالاسم ده — تقدر تكتب الوصف وتأكّد برضه</div>';
+  }).join('') + (list.length>pqLimit?`<button class="btn btn-out" style="grid-column:1/-1;min-height:40px;padding:.45rem;font-size:.8rem" onclick="pqMore()">عرض المزيد (${list.length-pqLimit} كمان)</button>`:'')
+    : '<div class="pnone">مفيش صنف بالاسم ده — تقدر تكتب الوصف وتأكّد برضه</div>';
 }
 function pickProd(id){
   const p=allP().find(x=>String(x.id)===String(id)); if(!p) return;
@@ -2430,11 +2438,6 @@ function waPhone(p){
   if(d.length===10) return '20'+d;
   return d;
 }
-function waOrderMsg(o){
-  const nm=String((o&&o.name)||'').trim();
-  const tail=String((o&&o.id)||'').slice(-4);
-  return 'أهلاً '+nm+' 👋 — أنوثه بخصوص طلبك #'+tail;
-}
 function renderOrders(){
   const orders=DATA.orders||[];
   const filters=['all','pending','confirmed','shipped','delivered','cancelled'];
@@ -2447,7 +2450,7 @@ function renderOrders(){
   const slbl={pending:'⏳ معلق',confirmed:'✅ مؤكد',shipped:'🚚 شُحن',delivered:'📬 تسلَّم',cancelled:'❌ ملغي'};
   el('obody').innerHTML=!filtered.length?`<div class="empty"><div class="eico">🛒</div><h3>لا توجد طلبات</h3><p>طلبات العملاء ستظهر هنا فوراً عند ورودها</p></div>`
     :filtered.slice().reverse().map(o=>`<div class="oc"><div class="och"><div class="oid">#${esc(String(o.id||'').slice(-4))}</div><div class="spill ${scls[o.status]||'sp'}">${esc(slbl[o.status]||o.status)}</div></div><div class="ometa">👤 ${esc(o.name)} | 📞 <a href="tel:+${waPhone(o.phone)}" dir="ltr" style="unicode-bidi:isolate;color:var(--primary);text-decoration:none;font-weight:700">${esc(o.phone)}</a><br>📍 ${esc(o.address||'—')}<br>${esc(o.dateStr)}${o.note?' | '+esc(o.note):''}</div><div class="ometa">${(Array.isArray(o.items)?o.items:[]).map(it=>`${esc((it&&it.emoji)||'')} ${esc((it&&it.name)||'')} × ${esc((it&&it.qty)||'')}`).join(' | ')}</div><div class="ometa otot">💰 ${fmt(ordTotal(o))} ج — ${o.pay==='cash'?'💵 عند الاستلام':'💳 دفع إلكتروني'}</div>
-<div class="ometa">${o.delivery==='pickup'?'🏬 استلام من المحل':(o.delivery==='delivery'?'🚚 توصيل مجاني':'')}</div>${ordWarn(o)}${ordNotes(o)}<div style="display:flex;gap:.4rem;margin:.5rem 0"><a class="btn btn-out" style="flex:1;min-height:40px;padding:.45rem .5rem;font-size:.8rem;text-decoration:none" href="tel:+${waPhone(o.phone)}">📞 اتصال</a><a class="btn btn-green" style="flex:1;min-height:40px;padding:.45rem .5rem;font-size:.8rem;text-decoration:none" href="https://wa.me/${waPhone(o.phone)}?text=${encodeURIComponent(waOrderMsg(o))}" target="_blank" rel="noopener">💬 واتساب</a></div><div style="display:flex;gap:.4rem;align-items:center"><select class="osel" style="flex:1;min-width:0" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select>${(ROLE&&ROLE.role==='owner')?`<button class="ibtn dbtn" data-k="${esc(o._key)}" onclick="delOrder(this.dataset.k)" title="حذف الطلب">🗑️</button>`:''}</div></div>`).join('');
+<div class="ometa">${o.delivery==='pickup'?'🏬 استلام من المحل':(o.delivery==='delivery'?'🚚 توصيل مجاني':'')}</div>${ordWarn(o)}${ordNotes(o)}<div style="display:flex;gap:.4rem;margin:.5rem 0"><a class="btn btn-out" style="flex:1;min-height:40px;padding:.45rem .5rem;font-size:.8rem;text-decoration:none" href="tel:+${waPhone(o.phone)}">📞 اتصال</a><a class="btn btn-green" style="flex:1;min-height:40px;padding:.45rem .5rem;font-size:.8rem;text-decoration:none" href="https://wa.me/${waPhone(o.phone)}" target="_blank" rel="noopener">💬 واتساب</a></div><div style="display:flex;gap:.4rem;align-items:center"><select class="osel" style="flex:1;min-width:0" data-k="${esc(o._key)}" onchange="updOrd(this.dataset.k,this.value)">${['pending','confirmed','shipped','delivered','cancelled'].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${slbl[s]}</option>`).join('')}</select>${(ROLE&&ROLE.role==='owner')?`<button class="ibtn dbtn" data-k="${esc(o._key)}" onclick="delOrder(this.dataset.k)" title="حذف الطلب">🗑️</button>`:''}</div></div>`).join('');
 }
 async function delOrder(key){
   if(!key) return;
