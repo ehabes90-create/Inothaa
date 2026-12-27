@@ -428,7 +428,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v78</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v79</div>
   </div>
 </div>
 
@@ -2890,10 +2890,14 @@ async function startCamera(){
   if(scanRAF){ cancelAnimationFrame(scanRAF); scanRAF=null }
   if(scanStream){ try{ scanStream.getTracks().forEach(t=>t.stop()) }catch(e){}; scanStream=null }
   try{
-    if(!SCAN.bd && !window.jsQR){
+    loadJsQR(); loadZXing();   // الاتنين مع بعض ومن غير انتظار: jsQR للـQR وZXing للباركود 1D (الآيفون مفيهوش BarcodeDetector)
+    if(!SCAN.bd && !window.jsQR && !window.ZXing){
       scanMsg('بنجهّز قارئ الكود...');
       const ok = await loadJsQR();
-      if(!ok){ scanMsg('قارئ الكود مش محمّل — اتأكد من النت وجرّب تاني، أو اكتب الكود تحت.', true); scanRetryShow(true); return }
+      if(!ok){
+        const okz = await loadZXing();
+        if(!okz){ scanMsg('قارئ الكود مش محمّل — اتأكد من النت وجرّب تاني، أو اكتب الكود تحت.', true); scanRetryShow(true); return }
+      }
     }
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no-media');
     let stream = null;
@@ -2967,18 +2971,18 @@ function scanFrameResult(val){
 let zxLoading=null, ZX_READER=null;
 function loadZXing(){
   if(window.ZXing){ try{ ZX_READER=ZX_READER||new ZXing.MultiFormatReader();
-    const h=new Map(); h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
+    const h=new Map(); h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.QR_CODE,ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
     h.set(ZXing.DecodeHintType.TRY_HARDER,true); ZX_READER.setHints(h); return Promise.resolve(true) }catch(e){ return Promise.resolve(false) } }
   if(zxLoading) return zxLoading;
   zxLoading = loadScript('zxing.js')
     .then(function(){ try{
       ZX_READER=new ZXing.MultiFormatReader();
-      const h=new Map(); h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
+      const h=new Map(); h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.QR_CODE,ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
       h.set(ZXing.DecodeHintType.TRY_HARDER,true); ZX_READER.setHints(h); return true }catch(e){ return false } })
     .catch(function(){ zxLoading=null; return false });
   return zxLoading;
 }
-function zxingDecode(ctx,w,h){
+function zxingDecodeRaw(ctx,w,h){
   if(!ZX_READER || !window.ZXing) return null;
   try{
     let src=null;
@@ -2995,6 +2999,13 @@ function zxingDecode(ctx,w,h){
     return res && res.getText ? String(res.getText()) : null;
   }catch(e){ return null }
 }
+let zxLastAt=0;
+function zxingTry(ctx,w,h){
+  const t=Date.now();
+  if(t-zxLastAt < 140) return null;   // الباركود 1D بيتقرأ كل ~140 مللي — مش كل فريم، عشان الموبايل ما يتقلش
+  zxLastAt=t;
+  return zxingDecodeRaw(ctx,w,h);
+}
 function scanLoop(){
   const v=el('scan-video'), cv=el('scan-canvas');
   const tick=()=>{
@@ -3008,16 +3019,16 @@ function scanLoop(){
       if(SCAN.bd){
         SCAN.bd.detect(cv).then(codes=>{
           const val=(codes && codes.length) ? codes[0].rawValue : null;
-          scanFrameResult(val || zxingDecode(ctx,w,h));
-        }).catch(function(){ scanFrameResult(zxingDecode(ctx,w,h)) });
+          scanFrameResult(val || zxingTry(ctx,w,h));
+        }).catch(function(){ scanFrameResult(zxingTry(ctx,w,h)) });
       } else if(window.jsQR){
         try{
           const img=ctx.getImageData(0,0,w,h);
           const r=jsQR(img.data,w,h,{inversionAttempts:'dontInvert'});
-          scanFrameResult((r && r.data) ? r.data : zxingDecode(ctx,w,h));
+          scanFrameResult((r && r.data) ? r.data : zxingTry(ctx,w,h));
         }catch(e){}
       } else {
-        scanFrameResult(zxingDecode(ctx,w,h));
+        scanFrameResult(zxingTry(ctx,w,h));
       }
     }
     scanRAF=requestAnimationFrame(tick);
