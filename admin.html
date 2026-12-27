@@ -13,7 +13,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="أنوثه">
-<script src="qr.js" defer></script>
 <script src="qrg.js" defer></script>
 
 <style>
@@ -37,6 +36,8 @@ html{color-scheme:light;-webkit-text-size-adjust:100%}
   --sh2:0 2px 6px rgba(14,95,74,.07),0 12px 28px rgba(14,95,74,.12);
 }
 body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--t1);direction:rtl;min-height:100vh;-webkit-font-smoothing:antialiased}
+/* الآيفون بيكبّر الصفحة لوحده أول ما تدوس على أي خانة خطها أصغر من 16px — بنكبر خط الخانات على الموبايل بس */
+@media (max-width:900px){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
 ::selection{background:var(--primary-t);color:var(--primary)}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 button{cursor:pointer;border:none;background:none;font-family:'Cairo',sans-serif;color:inherit}
@@ -295,7 +296,7 @@ input,select{font-family:'Cairo',sans-serif;direction:rtl;color:var(--t1)}
 #fab-scan{position:fixed;bottom:calc(5.2rem + env(safe-area-inset-bottom));left:1rem;width:56px;height:56px;border-radius:50%;touch-action:none;background:var(--primary);color:#fff;font-size:1.45rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(14,95,74,.35);z-index:160;border:2px solid #fff}
 #fab-scan:active{transform:scale(.94)}
 #fab-scan.dragging{transition:none;opacity:.88;box-shadow:0 10px 26px rgba(14,95,74,.45)}
-#scan-ov{display:none;position:fixed;inset:0;background:var(--bg,#FAF6EF);z-index:2400;flex-direction:column;align-items:center;justify-content:flex-start;padding:1rem;padding-bottom:calc(.8rem + env(safe-area-inset-bottom));gap:.7rem;overflow:hidden}
+#scan-ov{display:none;position:fixed;inset:0;background:var(--bg,#FAF6EF);z-index:2400;flex-direction:column;align-items:center;justify-content:flex-start;padding:1rem;padding-bottom:calc(.8rem + env(safe-area-inset-bottom));gap:.7rem;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #scan-ov .sv{flex:0 0 auto;width:100%;max-width:520px;border-radius:16px;overflow:hidden;background:#0B1F19;position:relative;aspect-ratio:4/3;box-shadow:0 10px 30px rgba(14,95,74,.18)}
 #scan-video{width:100%;height:100%;object-fit:cover}
 #scan-ov .frame{position:absolute;inset:14%;border:3px solid var(--primary,#0E5F4A);border-radius:14px;pointer-events:none}
@@ -428,7 +429,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v79</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v80</div>
   </div>
 </div>
 
@@ -1459,7 +1460,7 @@ function login(){
   UNLOCKED = true; // الدخول بكلمة السر بيفتح التطبيق في الجلسة دي — مش هنطلب بصمة بعدها
   Promise.resolve(PERSIST_READY).catch(()=>null)
     .then(()=>firebase.auth().signInWithEmailAndPassword(email,pass))
-    .then(()=>{ localStorage.setItem('ina_email',email); el('lp').value=''; el('lerr').style.display='none'; })
+    .then(()=>{ try{ localStorage.setItem('ina_email',email) }catch(e){}; el('lp').value=''; el('lerr').style.display='none'; })
     .catch(err=>{
       UNLOCKED = wasUnlocked;
       const c=(err&&err.code)||'';
@@ -1501,7 +1502,7 @@ function updateSyncBar(){
 }
 function saveSet(){
   const s={name:el('st-name').value,addr:el('st-addr').value,phone:el('st-phone').value,wa:el('st-wa').value};
-  localStorage.setItem('ina_set',JSON.stringify(s));
+  try{ localStorage.setItem('ina_set',JSON.stringify(s)) }catch(e){}
   db.ref('settings').set(s);
   toast('✅ تم الحفظ وتحديث الموقع');
 }
@@ -2925,11 +2926,19 @@ async function startCamera(){
     scanBusy = false;
   }
 }
+let scanKbWired=false;
+/* على الآيفون الكيبورد بيغطي خانة الكود اليدوي — بنزوّم عليها أول ما تتفعّل */
+function scanManualKb(){
+  const mi=el('scan-manual'); if(!mi||scanKbWired) return;
+  scanKbWired=true;
+  mi.addEventListener('focus',function(){ setTimeout(function(){ try{ mi.scrollIntoView({block:'center'}) }catch(e){} },350) });
+}
 async function openScan(mode){
   scanMode = mode || scanModeNow();
   el('scan-ov').style.display='flex';
   closeScanCard(); syncScanMode();
   el('scan-manual').value='';
+  scanManualKb();
   scanPay='cash';
   renderScanLines();
   scanRetryShow(false); scanBindHide();
