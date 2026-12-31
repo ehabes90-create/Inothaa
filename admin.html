@@ -429,7 +429,7 @@ button.lblrow:active{opacity:.7}
     <div class="lerr" id="lerr">❌ الإيميل أو كلمة السر غلط</div>
     <div class="lhint">الدخول بحساب المشرف المسجّل في Firebase</div>
     <div class="fbstat fbload" id="fbstat">⏳ جاري الاتصال بـ Firebase...</div>
-    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v82</div>
+    <div id="ver" style="text-align:center;font-size:.66rem;color:var(--t2);margin-top:.5rem;font-family:monospace">v83</div>
   </div>
 </div>
 
@@ -1731,8 +1731,8 @@ function pqMore(){ pqLimit+=24; renderProdPick() }
 function renderProdPick(){
   const box=el('pgrid'); if(!box) return;
   const stock=DATA.stock||{}, sel=el('sp')?.value||'';
-  const raw=(el('pq')?.value||'').trim(), q=normCode(raw);
-  const list=allP().filter(p=>!q || String(p.name).indexOf(raw)>-1 || normCode(p.name).indexOf(q)>-1 || normCode(codeOf(p)).indexOf(q)>-1 || String(p.cat||'').indexOf(raw)>-1);
+  const raw=(el('pq')?.value||'').trim();
+  const list=searchProducts(allP(), raw);
   const si=list.findIndex(function(p){ return String(p.id)===String(sel) });
   if(si>=pqLimit) pqLimit=Math.ceil((si+1)/24)*24;
   const shown=list.slice(0,pqLimit);
@@ -1903,12 +1903,13 @@ function renderStock(){
     <div class="chips">${[['all','الكل '+fmt(prods.length)],['ok','متوفر '+fmt(okN)],['low','قرب يخلص '+fmt(lowN)],['out','نفذ '+fmt(out)]].map(([k,l])=>`<button class="chip ${sFilter===k?'on':''}" onclick="sFilter='${k}';stockLimit=40;renderStock()">${l}</button>`).join('')}</div>
     <div class="stk-meta"><span>${fmt(filtered.length)} صنف معروض</span>${owner?`<span>قيمة المخزون: <b>${fmt(val)} ج</b></span>`:''}</div>
     <div class="chips">${cats.map(c=>`<button class="chip ${sFilter===c?'on':''}" data-k="${esc(c)}" onclick="sFilter=this.dataset.k;stockLimit=40;renderStock()">${c==='all'?'كل الأقسام':esc(c)}</button>`).join('')}</div>
-    ${filtered.sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0)).slice(0,stockLimit).map(p=>stockCard(p,stock)).join('')}${filtered.length>stockLimit?`<button class="btn btn-out" style="margin-top:.4rem" onclick="stockMore()">عرض المزيد (${filtered.length-stockLimit} باقي)</button>`:''}`;
+    ${(stockQ.trim()? filtered : filtered.sort((a,b)=>(stock[a.id]||0)-(stock[b.id]||0))).slice(0,stockLimit).map(p=>stockCard(p,stock)).join('')}${filtered.length>stockLimit?`<button class="btn btn-out" style="margin-top:.4rem" onclick="stockMore()">عرض المزيد (${filtered.length-stockLimit} باقي)</button>`:''}`;
   } else if(iTab===1){
     const cats=CUR==='ladies'?['فساتين','بلوزات','بناطيل','سبور','بنات','إكسسوار']:['عبايات كلاسيك','عبايات مطرزة','عبايات كاجوال','عبايات كيمونو','خمار وطرحة','سيت كامل'];
     html=`<div class="card"><div class="ctitle" style="margin-bottom:1rem">إضافة منتج جديد</div>
     <div class="fg"><label class="fl">📝 اسم المنتج *</label><input class="fi" id="nn" placeholder="اسم المنتج" oninput="el('pnm').textContent=this.value||'اسم المنتج'"></div>
     <div class="fg"><label class="fl">🔖 كود الصنف (اختياري)</label><input class="fi" id="ncode" placeholder="مثال: C001" dir="ltr" autocapitalize="characters"></div>
+<div class="fg"><label class="fl">🏷️ رقم الموديل (اختياري)</label><input class="fi" id="nmodel" placeholder="الرقم اللي على تاج المصنع أو الفاتورة" dir="ltr" autocapitalize="characters"><div class="ps" style="margin-top:.25rem">لو حطيته، البحث بالرقم ده بيلاقي الصنف على طول.</div></div>
 <div class="fg"><label class="fl">🔗 كود الملصق (QR) — اختياري</label>
 <div class="frow" style="align-items:flex-end">
 <div class="fg" style="margin:0"><input class="fi" id="n-lblcode" placeholder="امسح أو اكتب: ONO-0001" dir="ltr" autocapitalize="characters"></div>
@@ -1950,11 +1951,67 @@ function toLatinDigits(s){ return String(s==null?'':s).replace(/[٠-٩]/g, funct
 function stripLeadZeros(s){ return String(s||'').replace(/^0+(?=\d)/,''); }
 function numTokens(s){ return (toLatinDigits(s).match(/\d+/g)||[]).map(stripLeadZeros); }
 function isNumericQuery(q){ return /^\d+$/.test(toLatinDigits(String(q||'')).trim()); }
-/* مطابقة رقم الموديل: الرقم لازم يكون كلمة كاملة في الاسم أو الكود */
-function numMatch(p, q){
-  const want = stripLeadZeros(toLatinDigits(String(q||'')).trim());
-  if(!want) return false;
-  return numTokens(String(p.name||'') + ' ' + String(codeOf(p)||'')).indexOf(want) > -1;
+/* ── بحث موحّد لكل شاشات الأصناف ──
+   بيتعامل مع: أرقام عربية، شرطة مايلة جوه الكود، أصفار زيادة في الأول،
+   اختلاف أ/ا و ة/ه و ى/ي، وأكتر من كلمة في نفس البحث. */
+function searchNorm(s){
+  s = toLatinDigits(String(s==null?'':s));
+  s = s.replace(/[\u064B-\u0652\u0670\u0640]/g,'');
+  s = s.replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ئ/g,'ي').replace(/ؤ/g,'و').replace(/ة/g,'ه');
+  s = s.replace(/[^\w\u0600-\u06FF]+/g,' ');
+  return s.replace(/\s+/g,' ').trim().toLowerCase();
+}
+function digitsOf(v){ return searchNorm(v).replace(/[^0-9]/g,''); }
+/* درجة المطابقة: الأعلى الأول. -1 يعني مش مطابق. */
+function searchScore(p, q){
+  const nq = searchNorm(q);
+  if(!nq) return -1;
+  const flat = nq.replace(/ /g,'');
+  const rawQ = toLatinDigits(String(q==null?'':q)).replace(/\s+/g,'').toLowerCase();
+  const code = searchNorm(codeOf(p)).replace(/ /g,'');
+  const lbl  = searchNorm(labelCodeOf(p)||'').replace(/ /g,'');
+  const mdl  = searchNorm(p.model||'').replace(/ /g,'');
+  const name = searchNorm(p.name||'');
+  const cat  = searchNorm(p.cat||'');
+  const codeRaw = String(codeOf(p)||'').replace(/\s+/g,'').toLowerCase();
+  if(flat && rawQ && codeRaw === rawQ) return 100;   /* الكود زي ما هو مكتوب */
+  if(flat && code === flat) return 98;               /* الكود بعد التطبيع */
+  if(flat && lbl && lbl === flat) return 96;         /* كود الملصق */
+  if(flat && mdl && mdl === flat) return 94;         /* رقم الموديل */
+  if(/^[0-9]+$/.test(flat)){
+    const want = stripLeadZeros(flat);
+    const cd = stripLeadZeros(digitsOf(codeOf(p)));
+    const nt = (name.match(/[0-9]+/g)||[]).map(stripLeadZeros);
+    if(cd && cd === want) return 92;                             /* الكود من غير أصفار */
+    if(mdl){
+      const md = stripLeadZeros(digitsOf(p.model));
+      if(md === want) return 88;
+      if(md && want.length >= 3 && md.endsWith(want)) return 86; /* آخر الموديل */
+    }
+    if(cd && want.length >= 3 && cd.endsWith(want)) return nt.indexOf(want) > -1 ? 85 : 84;   /* آخر الكود (+ الاسم فيه نفس الرقم) */
+    if(nt.indexOf(want) > -1) return 60;                         /* رقم في الاسم */
+    if(name.indexOf(flat) > -1) return 50;
+    return -1;
+  }
+  const hay = name + ' ' + code + ' ' + mdl + ' ' + lbl + ' ' + cat;
+  const words = nq.split(' ').filter(Boolean);
+  for(let i=0;i<words.length;i++){ if(hay.indexOf(words[i]) < 0) return -1 }
+  return words.length > 1 ? 70 : 40;
+}
+function searchProducts(list, q){
+  const qq = String(q==null?'':q).trim();
+  if(!qq) return list;
+  const hit = [];
+  for(let i=0;i<list.length;i++){ const sc = searchScore(list[i], qq); if(sc >= 0) hit.push([sc, i, list[i]]) }
+  hit.sort(function(a,b){ return (b[0]-a[0]) || (a[1]-b[1]) });
+  return hit.map(function(x){ return x[2] });
+}
+function matchKind(p, q){
+  const sc = searchScore(p, q);
+  if(sc === 94 || sc === 88 || sc === 86) return 'موديل';
+  if(sc === 70) return 'كلمة';
+  if(sc === 60 || sc === 50 || sc === 40) return 'اسم';
+  return 'كود';
 }
 function stockFiltered(){
   const stock=DATA.stock||{},prods=allP(),q=stockQ.trim();
@@ -1963,11 +2020,7 @@ function stockFiltered(){
     : sFilter==='low' ? prods.filter(p=>{const qq=(stock[p.id]||0);return qq>0&&qq<=(p.alertAt||5)})
     : sFilter==='ok' ? prods.filter(p=>(stock[p.id]||0)>(p.alertAt||5))
     : prods.filter(p=>p.cat===sFilter);
-  if(q){
-    /* رقم لوحده = موديل: مطابقة كلمة كاملة. أي حاجة فيها حروف أو شرطة مائلة = بحث عادي زي الأول */
-    if(isNumericQuery(q)) f=f.filter(p=>numMatch(p,q));
-    else f=f.filter(p=>p.name.includes(q)||p.cat.includes(q)||normCode(codeOf(p)).includes(normCode(q)));
-  }
+  if(q){ f = searchProducts(f, q) }
   return f;
 }
 /* سكانر الباركود: Enter على نتيجة واحدة يفتح الصنف ويحط المؤشر على خانة الكمية */
@@ -2067,7 +2120,7 @@ function staleChip(p){
             : 'من '+Math.round(age/86400000)+' يوم';
   return '<div class="sunit stale" style="color:#B3261E;font-weight:700">⏱ '+txt+'</div>';
 }
-function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${(p.imgs&&p.imgs.length)?'<img class="semimg" data-pimg="'+esc(p.imgs[0])+'" alt="">':esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}</div><div class="smt">${esc(p.cat)} · ${Number(p.price)>0?fmt(p.price)+' ج':'<b style="color:#B3261E">مسودة — من غير سعر بيع</b>'}${(ROLE&&ROLE.role==='owner'&&Number(p.cost)>0)?` · شراء ${fmt(p.cost)} ج${Number(p.price)>0?` · مكسب ${fmt(p.price-p.cost)} ج`:''}`:''} · <span class="code-tag">${esc(codeOf(p))}</span></div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}${staleChip(p)}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
+function stockCard(p,stock){const q=stock[p.id]||0,a=p.alertAt||5;return`<div class="sc ${sqC(q,a)}" data-stk="${esc(p.id)}"><div class="scr"><div class="sem">${(p.imgs&&p.imgs.length)?'<img class="semimg" data-pimg="'+esc(p.imgs[0])+'" alt="">':esc(p.emoji)}</div><div class="sin"><div class="snm">${esc(p.name)}${p.model?` <span class="code-tag" style="font-size:.6rem;background:var(--b);color:var(--t2)">موديل ${esc(p.model)}</span>`:''}</div><div class="smt">${esc(p.cat)} · ${Number(p.price)>0?fmt(p.price)+' ج':'<b style="color:#B3261E">مسودة — من غير سعر بيع</b>'}${(ROLE&&ROLE.role==='owner'&&Number(p.cost)>0)?` · شراء ${fmt(p.cost)} ج${Number(p.price)>0?` · مكسب ${fmt(p.price-p.cost)} ج`:''}`:''} · <span class="code-tag">${esc(codeOf(p))}</span>${stockQ.trim()?`<span class="code-tag" style="background:var(--primary);color:#fff;margin-right:.25rem">${matchKind(p,stockQ)}</span>`:''}</div>${labelRowHTML(p)}</div><div class="sqw"><div class="sqn ${snC(q,a)}">${q||'نفذ'}</div>${q>0?`<div class="sunit">قطعة</div>`:''}${staleChip(p)}</div></div><div class="sbar"><div class="sfill ${sfC(q,a)}" style="width:${spct(q)}%"></div></div><div class="sctrl"><div class="sclbl">تعديل:</div><div class="qw"><button class="qr" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,-1)">−</button><input class="qf" type="number" id="qf${esc(p.id)}" value="1" min="1"><button class="qa" data-k="${esc(p.id)}" onclick="adjS(this.dataset.k,+1)">+</button></div><button class="setq" data-k="${esc(p.id)}" onclick="setQ(this.dataset.k)">تحديد رقم</button><button class="setq" data-k="${esc(p.id)}" onclick="editProd(this.dataset.k)" title="تعديل الصنف">✏️</button>${(ROLE&&ROLE.role==='owner')?`<button class="setq" data-k="${esc(p.id)}" onclick="delProd(this.dataset.k)" title="حذف الصنف">🗑️</button>`:''}</div></div>`}
 // كل تعديل يدوي على المخزون بيتسجل في سجل الحركة بنفس شكل سطر المرتجع
 async function logStockMove(p, before, after){
   // بنسجّل لكل الحسابات. لو القواعد المنشورة لسه مش سامحة للموظف، الكتابة بترجع مرفوضة
@@ -2264,7 +2317,7 @@ async function addProd(){
     if(clash){ toast('الكود ده مستخدم بالفعل على «'+clash.name+'»','r'); return }
     code=wanted;
   }
-  const prod={id:'c'+ts(),code,name,price:(price>0?price:0),cost:(cost>0?cost:0),alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗',
+  const prod={id:'c'+ts(),code,name,model:normCode(el('nmodel')?.value||''),price:(price>0?price:0),cost:(cost>0?cost:0),alertAt:parseInt(el('na')?.value)||5,cat:el('ncat')?.value,emoji:el('nem')?.value||'👗',
     sizes:FORM_PICK.add.sizes.join(', '), colors:FORM_PICK.add.colors.join(', ')};
   const lbl = normCode(el('n-lblcode')?.value || '');
   const ph=await phCommit('add', prod.id);
@@ -3124,6 +3177,7 @@ function editProd(id){
     <div class="ps" id="pe-draft" style="margin:-.25rem 0 .7rem;${Number(p.price)>0?'display:none':''}">📝 مسودة — من غير سعر بيع، مش ظاهرة في المتجر.</div>
     <div class="fg"><label class="fl">📂 الفئة</label><select class="fs" id="pe-cat">${CATS.map(c=>`<option${c===p.cat?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
     <div class="fg"><label class="fl">🔖 كود الصنف</label><input class="fi" id="pe-code" value="${esc(codeOf(p))}" dir="ltr"></div>
+    <div class="fg"><label class="fl">🏷️ رقم الموديل</label><input class="fi" id="pe-model" value="${esc(p.model||'')}" placeholder="الرقم اللي على التاج" dir="ltr" autocapitalize="characters"></div>
     <div class="fg"><label class="fl">📏 المقاسات <span class="ps" id="edit-sizes-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-sizes-box"></div></div>
     <div class="fg"><label class="fl">🎨 الألوان <span class="ps" id="edit-colors-cnt" style="font-size:.7rem"></span></label><div class="pickgrid" id="edit-colors-box"></div></div>
 <div class="fg"><label class="fl">📷 صور القطعة <span class="ps" id="ph-cnt-edit" style="font-size:.7rem"></span></label>
@@ -3200,7 +3254,7 @@ async function saveProdEdit(id){
   if(el('pe-price')?.value && (!price||price<=0)){ toast('سعر البيع مش صح','r'); return }
   if(code && allP().some(x=>String(x.id)!==String(id) && normCode(x.code)===code)){ toast('الكود ده مستخدم على صنف تاني','r'); return }
   const sizes=FORM_PICK.edit.sizes.join(', '), colors=FORM_PICK.edit.colors.join(', ');
-  const patch={name,price:(price>0?price:0),cost:(cost>0?cost:0),cat,code:code||p.code,sizes,colors};
+  const patch={name,price:(price>0?price:0),cost:(cost>0?cost:0),cat,code:code||p.code,sizes,colors,model:normCode(el('pe-model')?.value||'')};
   try{
     const ph=await phCommit('edit', id);
     patch.imgs=ph.keys;
